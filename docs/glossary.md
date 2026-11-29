@@ -1,0 +1,43 @@
+# Glossary
+
+## Nodes and the group
+
+| Term | Meaning |
+|---|---|
+| Node | One running tytus server with its data directory. A node stores the **owner**'s **objects** and the **replicas** of its **peers**. |
+| Owner | The one user of a **node**. A **node** has exactly one owner. |
+| Username | The name that the **owner** picks for the **group**. It is unique in the **group**. The **owner** can change it. |
+| Node ID | The public key of the **node**'s Ed25519 keypair. **Peers** use it to identify and authenticate the **node**. |
+| Group | The **nodes** that store **replicas** for each other. New **nodes** can join at any time. |
+| Member | A **node** in the **group**. |
+| Peer | Another **member**, from the view of one **node**. |
+| Invite token | A single-use token that a **member** makes so that a new **node** can join. It contains the address of the **member** that made it. |
+
+## Objects and storage
+
+| Term | Meaning |
+|---|---|
+| Object | An S3 object: its data, bucket, key and metadata. |
+| Opaque ID | A random ID for an **object**. The **object**'s file has this name on disk and on **peers**, so the file name does not show the bucket or key. |
+| Index | The SQLite table that maps bucket and key to **opaque ID** and holds **object** metadata. The names in it are encrypted. |
+
+## Keys and encryption
+
+| Term | Meaning |
+|---|---|
+| Passphrase | The **owner**'s secret. It is the login password. It is also the input to Argon2id, which gives the key that wraps the **master key**. |
+| Master key | A random key for each **owner**. It wraps the **data keys**. A **passphrase** change or a rename does not change it. |
+| Data key | A random key for each **object**. It encrypts the **object** data with XChaCha20-Poly1305. The **master key** wraps it. |
+| Salt | A random value for Argon2id. It is stored in the **user record**. |
+| User record | The **username**, user ID, **salt** and wrapped **master key** of an **owner**. Every **member** holds every user record, so an **owner** can recover from any **peer**. |
+| Key file | A local file with the unwrapped **master key**. Only the tytus user can read it. With it, the **node** can serve S3 after a reboot without a login. |
+
+## Replication
+
+| Term | Meaning |
+|---|---|
+| Replica | An encrypted copy of an **object** on a **peer**. **Peers** cannot read it. |
+| Replication factor | The number of **peers** that hold a **replica** of each **object**. Each **node** sets it in its config file. |
+| Rendezvous ranking | The order of **members** for one **object**. Each **node** computes it from a hash of the **opaque ID** and each **node ID**, so all **nodes** get the same order without a shared placement table. **Replicas** go to the first **members** in the order. |
+| Re-replication | Copying **replicas** to the next **members** in the **rendezvous ranking** when a **peer** is offline for longer than a threshold. Any **node** that holds a **replica** can do the copy. |
+| Reconcile | A periodic check where a **peer** compares its **replicas** with the **owner**'s **index** and deletes the **replicas** of deleted **objects**. |
