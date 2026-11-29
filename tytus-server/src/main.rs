@@ -2,11 +2,13 @@ mod app;
 
 use tokio::{net::TcpListener, signal};
 
+const BANNER: &str = include_str!("banner.txt");
 const HOST: &str = "0.0.0.0";
 const PORT: u16 = 1923;
 
 #[tokio::main]
 async fn main() {
+    print!("{BANNER}");
     tracing_subscriber::fmt::init();
 
     let listener = TcpListener::bind((HOST, PORT))
