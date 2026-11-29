@@ -1,14 +1,14 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { Button } from '@carbon/react'
+import { Add } from '@carbon/react/icons'
 
 export const Route = createFileRoute('/')({ component: Home })
 
 function Home() {
   return (
-    <div className="p-8">
-      <h1 className="text-4xl font-bold">Welcome to TanStack Start</h1>
-      <p className="mt-4 text-lg">
-        Edit <code>src/routes/index.tsx</code> to get started.
-      </p>
+    <div style={{ padding: '2rem' }}>
+      <h1>Tytus</h1>
+      <Button renderIcon={Add}>Carbon works</Button>
     </div>
   )
 }

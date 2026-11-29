@@ -1,5 +1,4 @@
-
-@import "tailwindcss";
+@use '@carbon/react';
 
 * {
   box-sizing: border-box;
@@ -14,4 +13,3 @@ body,
 body {
   margin: 0;
 }
-

@@ -1,0 +1,14 @@
+{
+  "version": 2,
+  "skills": {
+    "carbon-builder": {
+      "source": "carbon-design-system/carbon-mcp",
+      "ref": "main",
+      "commit": "c8af75506de40846f0b0c3e42e068345776a43b7",
+      "sourceType": "github",
+      "skillPath": "public/skills/carbon-builder/SKILL.md",
+      "computedHash": "f13eb7b1473da33f5684fa7d06cc8daa65333049d515256c6ddf8dbc27f7f500",
+      "installMode": "copy"
+    }
+  }
+}
