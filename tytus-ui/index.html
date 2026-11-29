@@ -1,9 +1,18 @@
-
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      try {
+        var t =
+          localStorage.getItem('theme') ||
+          (matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'g100'
+            : 'white')
+        document.documentElement.dataset.carbonTheme = t
+      } catch (e) {}
+    </script>
     <title>tytus-ui</title>
   </head>
   <body>

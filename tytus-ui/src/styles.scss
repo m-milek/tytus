@@ -1,5 +1,13 @@
 @use '@carbon/react';
 @use '@carbon/react/scss/theme';
+@use '@carbon/react/scss/themes';
+
+// Dark theme, toggled via data-carbon-theme on <html> (see ThemeSwitch)
+:root[data-carbon-theme='g100'] {
+  @include theme.theme(themes.$g100);
+
+  color-scheme: dark;
+}
 
 * {
   box-sizing: border-box;

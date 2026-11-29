@@ -15,6 +15,7 @@
     "check": "prettier --check ."
   },
   "dependencies": {
+    "@carbon/icons-react": "^11.92.0",
     "@carbon/react": "^1.121.0",
     "@tanstack/react-devtools": "0.10.15",
     "@tanstack/react-router": "1.170.46",

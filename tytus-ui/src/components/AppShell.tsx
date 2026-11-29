@@ -2,11 +2,14 @@ import type { ReactNode } from 'react'
 import {
   Content,
   Header,
+  HeaderGlobalBar,
   HeaderName,
   SideNav,
   SideNavItems,
   SideNavLink,
 } from '@carbon/react'
+
+import { ThemeSwitch } from './ThemeSwitch'
 
 export function AppShell({ children }: { children?: ReactNode }) {
   return (
@@ -15,6 +18,9 @@ export function AppShell({ children }: { children?: ReactNode }) {
         <HeaderName href="/" prefix="">
           Tytus
         </HeaderName>
+        <HeaderGlobalBar>
+          <ThemeSwitch />
+        </HeaderGlobalBar>
       </Header>
       <SideNav
         aria-label="Side navigation"
