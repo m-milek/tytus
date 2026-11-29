@@ -1,4 +1,5 @@
 @use '@carbon/react';
+@use '@carbon/react/scss/theme';
 
 * {
   box-sizing: border-box;
@@ -12,4 +13,15 @@ body,
 
 body {
   margin: 0;
+}
+
+// Offset content for the fixed side nav (16rem wide)
+#main-content {
+  margin-inline-start: 16rem;
+}
+
+// Empty side nav blends into the page background; give it a visible edge
+.cds--side-nav {
+  background-color: theme.$layer-01;
+  border-inline-end: 1px solid theme.$border-subtle-01;
 }
