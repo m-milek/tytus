@@ -19,6 +19,8 @@ Checks (CI runs the `--check` variants, see `.github/workflows/ci.yml`):
 1. **Issue first.** Each task has a GitHub issue. If none exists, create one with the `create-issue`
    skill. Never write an issue description without user input. For trivial fixes (typo, one-line config), ask whether an issue is needed.
 2. **One branch per issue**, from an up-to-date `main`: `<issue-number>-<issue-title>`, e.g. `12-login-endpoint`.
+   Always create it with `gh issue develop <issue-number> --name <branch> --base main --checkout`, so the
+   branch is linked to the issue. Never use `git switch -c` for a new issue branch.
 3. **Work in small chunks** 
 4. **Commit on "ok".** Never commit without approval.
 5. **Commit format:** `git commit -m "<issue-number>: <what>"`. Use the imperative mood. Keep the message short.
