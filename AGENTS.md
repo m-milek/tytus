@@ -16,8 +16,8 @@ Checks (CI runs the `--check` variants, see `.github/workflows/ci.yml`):
 
 ## Workflow: 
 
-1. **Issue first.** Each task has a GitHub issue. If none exists, propose one and create it with
-   `gh issue create` once approved. For trivial fixes (typo, one-line config), ask whether an issue is needed.
+1. **Issue first.** Each task has a GitHub issue. If none exists, create one with the `create-issue`
+   skill. Never write an issue description without user input. For trivial fixes (typo, one-line config), ask whether an issue is needed.
 2. **One branch per issue**, from an up-to-date `main`: `<issue-number>-<issue-title>`, e.g. `12-login-endpoint`.
 3. **Work in small chunks** 
 4. **Commit on "ok".** Never commit without approval.
