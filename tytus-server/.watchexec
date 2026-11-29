@@ -1,0 +1,6 @@
+--restart
+--exts
+rs,toml
+--
+cargo
+run
