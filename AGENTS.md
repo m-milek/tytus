@@ -1,0 +1,44 @@
+# AGENTS.md
+
+## Project
+
+- `tytus-server/`: Rust (edition 2024).
+- `tytus-ui/`: React 19 + TypeScript, Vite, TanStack Router (file-based), IBM Carbon, pnpm.
+
+Checks (CI runs the `--check` variants, see `.github/workflows/ci.yml`):
+
+```bash
+(cd tytus-server && cargo fmt && cargo clippy --all-targets -- -D warnings && cargo test)
+(cd tytus-ui && pnpm format && pnpm lint && pnpm build)
+```
+
+`pnpm format` may touch the generated `src/routeTree.gen.ts`. Revert that file if it does.
+
+## Workflow: 
+
+1. **Issue first.** Each task has a GitHub issue. If none exists, propose one and create it with
+   `gh issue create` once approved. For trivial fixes (typo, one-line config), ask whether an issue is needed.
+2. **One branch per issue**, from an up-to-date `main`: `<issue-number>-<issue-title>`, e.g. `12-login-endpoint`.
+3. **Work in small chunks** 
+4. **Commit on "ok".** Never commit without approval.
+5. **Commit format:** `git commit -m "<issue-number>: <what>"`. Use the imperative mood. Keep the message short.
+6. **Push on a separate "ok"**, given on `git log --oneline origin/main..HEAD`. On the first push, open a PR
+   with `gh pr create`: what and why, how it was tested, `Closes #<issue>`. Later pushes update that PR. 
+7. **Review:** the PR needs approval from the other developer. Review fixes and CI failures go back to step 3
+   as new small commits. Only rebase. Reply to or resolve
+   review threads only when asked.
+
+Never: commit or push to `main`, force-push, rewrite pushed history, merge or approve PRs, or commit secrets
+or build output.
+
+## Code
+
+- DRY, KISS
+
+### UI
+
+- Route files stay thin. Never edit `src/routeTree.gen.ts`, because it is generated.
+- Use Carbon (`@carbon/react`, Sass tokens) instead of custom styling or hardcoded values. No Tailwind or
+  other CSS frameworks, because they conflict with Carbon.
+- For Carbon questions, use the `carbon-builder` skill and the `carbon-mcp` server (`.mcp.json`). Don't guess
+  the API.
