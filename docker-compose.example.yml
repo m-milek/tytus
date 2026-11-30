@@ -1,0 +1,11 @@
+services:
+  tytus:
+    image: ghcr.io/put-cs/tytus
+    restart: unless-stopped
+    ports:
+      - "1923:1923"
+    volumes:
+      - tytus-data:/data
+
+volumes:
+  tytus-data:

@@ -21,9 +21,26 @@ The node reads a TOML file from the path in `TYTUS_CONFIG`. The default path is 
 | --- | --- | --- |
 | `listen` | `"0.0.0.0:1923"` | Address and port for the S3 API and web UI |
 
+## Docker
+
+The image contains the server and the web UI. The UI is at `http://localhost:1923/ui/`.
+
+```bash
+docker build -t tytus .
+docker run -p 1923:1923 -v tytus-data:/data tytus
+```
+
+The node keeps its config and data in `/data`. [`docker-compose.example.yml`](docker-compose.example.yml) shows a single node.
+
 ## Development
 
 ```bash
 cd tytus-server && watchexec @.watchexec
 cd tytus-ui && pnpm install && pnpm dev
+```
+
+To run three nodes from the local source on ports 1923, 1924 and 1925:
+
+```bash
+docker compose -f docker-compose.dev.yml up --build
 ```
