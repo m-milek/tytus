@@ -20,6 +20,7 @@ The node reads a TOML file from the path in `TYTUS_CONFIG`. The default path is 
 | Key | Default | Description |
 | --- | --- | --- |
 | `listen` | `"0.0.0.0:1923"` | Address and port for the S3 API and web UI |
+| `database` | `"tytus.db"` | Path to the SQLite database |
 
 ## Docker
 
