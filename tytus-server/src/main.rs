@@ -1,25 +1,35 @@
 mod app;
+mod config;
+
+use std::process::ExitCode;
 
 use tokio::{net::TcpListener, signal};
 
 const BANNER: &str = include_str!("banner.txt");
-const HOST: &str = "0.0.0.0";
-const PORT: u16 = 1923;
 
 #[tokio::main]
-async fn main() {
+async fn main() -> ExitCode {
     print!("{BANNER}");
     tracing_subscriber::fmt::init();
 
-    let listener = TcpListener::bind((HOST, PORT))
+    let config = match config::load() {
+        Ok(config) => config,
+        Err(e) => {
+            tracing::error!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let listener = TcpListener::bind(config.listen)
         .await
         .expect("failed to bind");
-    tracing::info!("listening on {HOST}:{PORT}");
+    tracing::info!("listening on {}", config.listen);
 
     axum::serve(listener, app::app())
         .with_graceful_shutdown(shutdown_signal())
         .await
         .expect("server error");
+    ExitCode::SUCCESS
 }
 
 async fn shutdown_signal() {

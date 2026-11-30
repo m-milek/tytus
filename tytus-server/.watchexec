@@ -1,6 +1,8 @@
 --restart
 --exts
 rs,toml
+--env
+TYTUS_CONFIG=tytus.dev.toml
 --
 cargo
 run

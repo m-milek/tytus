@@ -13,6 +13,14 @@ Self-hosted backup storage replicated across a group of peers.
 - Nodes can join at any time
 - Web UI
 
+## Configuration
+
+The node reads a TOML file from the path in `TYTUS_CONFIG`. The default path is `./tytus.toml`. If the file does not exist, the node writes a default config there. [`tytus.example.toml`](tytus.example.toml) shows all keys.
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `listen` | `"0.0.0.0:1923"` | Address and port for the S3 API and web UI |
+
 ## Development
 
 ```bash

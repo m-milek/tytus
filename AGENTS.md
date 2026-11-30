@@ -61,6 +61,7 @@ or build output.
 ## Code
 
 - DRY, KISS
+- Do not add comments that repeat what the code says.
 
 ### UI
 
