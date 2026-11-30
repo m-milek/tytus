@@ -7,11 +7,20 @@ use std::process::ExitCode;
 use tokio::{net::TcpListener, signal};
 
 const BANNER: &str = include_str!("banner.txt");
+const VERSION: &str = match option_env!("VERSION") {
+    Some(version) => version,
+    None => "dev",
+};
+const GIT_COMMIT: &str = match option_env!("GIT_COMMIT") {
+    Some(commit) => commit,
+    None => "unknown",
+};
 
 #[tokio::main]
 async fn main() -> ExitCode {
     print!("{BANNER}");
     tracing_subscriber::fmt::init();
+    tracing::info!("tytus {VERSION} ({GIT_COMMIT})");
 
     let config = match config::load() {
         Ok(config) => config,

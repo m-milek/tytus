@@ -33,6 +33,12 @@ docker run -p 1923:1923 -v tytus-data:/data tytus
 
 The node keeps its config and data in `/data`. [`docker-compose.example.yml`](docker-compose.example.yml) shows a single node.
 
+Released images are on GHCR for `linux/amd64`:
+
+```bash
+docker pull ghcr.io/put-cs/tytus:latest
+```
+
 ## Development
 
 ```bash
