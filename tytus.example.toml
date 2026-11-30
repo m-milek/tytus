@@ -1,0 +1,5 @@
+# tytus node configuration.
+# The node reads this file from the path in TYTUS_CONFIG, or from ./tytus.toml.
+
+# Address and port for the S3 API and web UI.
+listen = "0.0.0.0:1923"
