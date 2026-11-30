@@ -45,6 +45,14 @@ Authentication:
 - The node shows the secret one time, when it makes the key.
 - The master key encrypts the stored secrets.
 
+## Web UI
+
+[#3](https://github.com/PUT-CS/tytus/issues/3)
+
+- The server binary contains the built UI. A release build needs `tytus-ui/dist`.
+- The UI is at `/ui/`. The node sends `/ui/` paths that are not files to `index.html`.
+- The bucket name `ui` is reserved.
+
 ## Encryption
 
 [#15](https://github.com/PUT-CS/tytus/issues/15)
