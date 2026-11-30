@@ -24,6 +24,18 @@ Read these before you start an issue:
 
 A PR that changes a design decision updates `docs/` in the same PR.
 
+## Writing
+
+These rules apply to docs, the README, issues, PRs and commit messages.
+
+- Write Simplified Technical English (ASD-STE100): active voice, simple present tense, short sentences, one topic for each paragraph.
+- Use bullet points for lists of facts.
+- Write only what is decided. Do not add placeholders, examples, or sections for things that do not exist.
+- Do not state the obvious.
+- Do not use AI style: no em dashes, arrows in prose, bold labels at the start of list items, "not X but Y", "rather than", padded lists of three, or words like crucial, robust, seamless, leverage and ensure.
+- Use sentence case for headings and straight quotes.
+- PR descriptions: the reviewer reads the diff. Do not list changed files or write "docs only". Write what the diff does not show: new decisions, trade-offs and what to check.
+
 ## Workflow: 
 
 1. **Issue first.** Each task has a GitHub issue. If none exists, create one with the `create-issue`
