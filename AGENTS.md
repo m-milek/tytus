@@ -40,9 +40,12 @@ These rules apply to docs, the README, issues, PRs and commit messages.
 
 1. **Issue first.** Each task has a GitHub issue. If none exists, create one with the `create-issue`
    skill. Never write an issue description without user input. For trivial fixes (typo, one-line config), ask whether an issue is needed.
+   Each new issue has blocked-by links to the issues that it depends on.
 2. **One branch per issue**, from an up-to-date `main`: `<issue-number>-<issue-title>`, e.g. `12-login-endpoint`.
    Always create it with `gh issue develop <issue-number> --name <branch> --base main --checkout`, so the
    branch is linked to the issue. Never use `git switch -c` for a new issue branch.
+   Assign the issue to the user with `gh issue edit <issue-number> --add-assignee @me`. Start only issues
+   that have no open blocking issues.
 3. **Work in small chunks** 
 4. **Commit on "ok".** Never commit without approval.
 5. **Commit format:** `git commit -m "<issue-number>: <what>"`. Use the imperative mood. Keep the message short.
