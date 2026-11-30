@@ -17,9 +17,7 @@ jobs:
         working-directory: tytus-server
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy, rustfmt
+      - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: tytus-server
@@ -40,7 +38,7 @@ jobs:
           package_json_file: tytus-ui/package.json
       - uses: actions/setup-node@v7
         with:
-          node-version: 26
+          node-version-file: tytus-ui/.nvmrc
           cache: pnpm
           cache-dependency-path: tytus-ui/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
