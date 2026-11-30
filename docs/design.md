@@ -93,7 +93,7 @@ sequenceDiagram
 
 ### Reads
 
-[#28](https://github.com/PUT-CS/tytus/issues/28)
+[#27](https://github.com/PUT-CS/tytus/issues/27)
 
 - S3 clients connect only to the owner's node.
 - If the local file is not available, the node gets the replica from a peer and decrypts it locally.
