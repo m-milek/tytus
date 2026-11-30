@@ -14,6 +14,16 @@ Checks (CI runs the `--check` variants, see `.github/workflows/ci.yml`):
 
 `pnpm format` may touch the generated `src/routeTree.gen.ts`. Revert that file if it does.
 
+## Docs
+
+Read these before you start an issue:
+
+- `docs/design.md`: design decisions
+- `docs/glossary.md`: terms
+- `docs/security.md`: security model
+
+A PR that changes a design decision updates `docs/` in the same PR.
+
 ## Workflow: 
 
 1. **Issue first.** Each task has a GitHub issue. If none exists, create one with the `create-issue`
