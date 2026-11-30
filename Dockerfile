@@ -18,6 +18,8 @@ RUN rustup toolchain install
 COPY tytus-server/ ./
 COPY tytus.example.toml /src/
 COPY --from=ui /src/tytus-ui/dist /src/tytus-ui/dist
+ARG VERSION
+ARG GIT_COMMIT
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/tytus-server/target \
     cargo build --release --locked \
