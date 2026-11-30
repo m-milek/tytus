@@ -20,6 +20,7 @@
 | Object | An S3 object: its data, bucket, key and metadata. |
 | Opaque ID | A random ID for an **object**. The **object**'s file has this name on disk and on **peers**, so the file name does not show the bucket or key. |
 | Index | The SQLite table that maps bucket and key to **opaque ID** and holds **object** metadata. The names in it are encrypted. |
+| Index record | The encrypted bucket, key and metadata of one **object**. Each **replica** has one. A new **node** uses them to make the **index** again. |
 
 ## Keys and encryption
 
