@@ -29,7 +29,7 @@
 
 ## S3 API
 
-The node accepts path-style URLs only. Errors are S3 XML error responses.
+The node accepts path-style URLs only. Errors are S3 XML error responses. The node serves the S3 API and the web UI over plain HTTP. A reverse proxy provides TLS.
 
 Supported operations:
 
