@@ -1,3 +1,5 @@
 .idea
 /target
 tytus.toml
+*.db
+*.db-*

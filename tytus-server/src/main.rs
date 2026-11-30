@@ -1,5 +1,6 @@
 mod app;
 mod config;
+mod db;
 
 use std::process::ExitCode;
 
@@ -20,12 +21,20 @@ async fn main() -> ExitCode {
         }
     };
 
+    let pool = match db::connect(&config.database).await {
+        Ok(pool) => pool,
+        Err(e) => {
+            tracing::error!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
+
     let listener = TcpListener::bind(config.listen)
         .await
         .expect("failed to bind");
     tracing::info!("listening on {}", config.listen);
 
-    axum::serve(listener, app::app())
+    axum::serve(listener, app::app(pool))
         .with_graceful_shutdown(shutdown_signal())
         .await
         .expect("server error");

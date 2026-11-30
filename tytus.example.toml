@@ -3,3 +3,6 @@
 
 # Address and port for the S3 API and web UI.
 listen = "0.0.0.0:1923"
+
+# Path to the SQLite database. A relative path starts from the working directory.
+database = "tytus.db"

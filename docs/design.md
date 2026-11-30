@@ -165,3 +165,4 @@ sequenceDiagram
 - The default path is `./tytus.toml`.
 - If the file does not exist, the node writes a default config and starts.
 - The node rejects unknown keys and validates all values at startup.
+- A relative path in the config starts from the working directory. The image sets the working directory to `/data`.

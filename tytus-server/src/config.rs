@@ -14,12 +14,14 @@ const DEFAULT_CONFIG: &str = include_str!("../../tytus.example.toml");
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
     pub listen: SocketAddr,
+    pub database: PathBuf,
 }
 
 impl Default for Config {
     fn default() -> Self {
         Self {
             listen: SocketAddr::from(([0, 0, 0, 0], 1923)),
+            database: PathBuf::from("tytus.db"),
         }
     }
 }
