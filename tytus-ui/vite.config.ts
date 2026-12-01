@@ -7,6 +7,9 @@ import viteReact from '@vitejs/plugin-react'
 
 const config = defineConfig({
   base: '/ui/',
+  server: {
+    proxy: { '/api': 'http://127.0.0.1:1923' },
+  },
   resolve: { tsconfigPaths: true },
   plugins: [
     devtools(),

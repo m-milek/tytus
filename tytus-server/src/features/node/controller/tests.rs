@@ -4,6 +4,7 @@ use axum::{
     response::Response,
 };
 use axum_extra::extract::cookie::{Cookie, SameSite};
+use http_body_util::BodyExt;
 use tower::ServiceExt;
 
 use super::*;
@@ -23,6 +24,13 @@ fn session_token(response: &Response) -> String {
     assert_eq!(session_cookie.http_only(), Some(true));
     assert_eq!(session_cookie.same_site(), Some(SameSite::Strict));
     session_cookie.value().to_owned()
+}
+
+async fn get_setup_status_body(state: &AppState) -> String {
+    let request = Request::get("/api/v1/setup").body(Body::empty()).unwrap();
+    let response = app(state.clone()).oneshot(request).await.unwrap();
+    let body = response.into_body().collect().await.unwrap().to_bytes();
+    String::from_utf8(body.to_vec()).unwrap()
 }
 
 async fn get_session_status(state: &AppState, cookie: Option<&str>) -> StatusCode {
@@ -45,6 +53,19 @@ async fn setup_returns_201_then_409() {
 
     assert_eq!(first.status(), StatusCode::CREATED);
     assert_eq!(second.status(), StatusCode::CONFLICT);
+}
+
+#[tokio::test]
+async fn setup_status_changes_after_setup() {
+    let (state, _dir) = test_support::app_state().await;
+    let setup_body = r#"{"name": "alice", "passphrase": "correct horse battery staple"}"#;
+
+    let before = get_setup_status_body(&state).await;
+    test_support::post_json(&state, "/api/v1/setup", setup_body, None).await;
+    let after = get_setup_status_body(&state).await;
+
+    assert_eq!(before, r#"{"is_set_up":false}"#);
+    assert_eq!(after, r#"{"is_set_up":true}"#);
 }
 
 #[tokio::test]
