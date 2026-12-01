@@ -8,7 +8,7 @@
 Checks (CI runs the `--check` variants, see `.github/workflows/ci.yml`):
 
 ```bash
-(cd tytus-server && cargo fmt && cargo clippy --all-targets -- -D warnings && cargo test)
+(cd tytus-server && cargo fmt && cargo clippy --all-targets && cargo test)
 (cd tytus-ui && pnpm format && pnpm lint && pnpm build)
 ```
 

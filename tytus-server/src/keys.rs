@@ -18,6 +18,7 @@ pub enum KeyUnwrapError {
     InvalidKeyLength(usize),
 }
 
+#[cfg_attr(test, derive(PartialEq))]
 pub struct MasterKey(Zeroizing<[u8; KEY_LEN]>);
 
 impl MasterKey {
