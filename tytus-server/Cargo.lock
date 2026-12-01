@@ -1775,6 +1775,7 @@ dependencies = [
  "serde",
  "sqlx",
  "tempfile",
+ "thiserror",
  "tokio",
  "toml",
  "tower",

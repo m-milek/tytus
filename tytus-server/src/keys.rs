@@ -3,11 +3,20 @@ use chacha20poly1305::{
     KeyInit, XChaCha20Poly1305, XNonce,
     aead::{Aead, Payload},
 };
+use thiserror::Error;
 use zeroize::Zeroizing;
 
 const KEY_LEN: usize = 32;
 const SALT_LEN: usize = 16;
 const NONCE_LEN: usize = 24;
+
+#[derive(Debug, Error)]
+pub enum KeyUnwrapError {
+    #[error("wrong passphrase")]
+    WrongPassphrase,
+    #[error("unwrapped master key has {0} bytes, expected {KEY_LEN}")]
+    InvalidKeyLength(usize),
+}
 
 pub struct MasterKey(Zeroizing<[u8; KEY_LEN]>);
 
@@ -44,22 +53,28 @@ pub struct WrappedKey {
 }
 
 impl WrappedKey {
-    pub fn unwrap_master_key(&self, passphrase: &str, user_id: &[u8]) -> Option<MasterKey> {
+    pub fn unwrap_master_key(
+        &self,
+        passphrase: &str,
+        user_id: &[u8],
+    ) -> Result<MasterKey, KeyUnwrapError> {
         let cipher = wrapping_cipher(passphrase, &self.salt);
 
         let payload = Payload {
             msg: &self.ciphertext,
             aad: user_id,
         };
-        let decrypted = cipher.decrypt(&XNonce::from(self.nonce), payload).ok()?;
+        let decrypted = cipher
+            .decrypt(&XNonce::from(self.nonce), payload)
+            .map_err(|_| KeyUnwrapError::WrongPassphrase)?;
         let plaintext = Zeroizing::new(decrypted);
         if plaintext.len() != KEY_LEN {
-            return None;
+            return Err(KeyUnwrapError::InvalidKeyLength(plaintext.len()));
         }
 
         let mut key = Zeroizing::new([0u8; KEY_LEN]);
         key.copy_from_slice(&plaintext);
-        Some(MasterKey(key))
+        Ok(MasterKey(key))
     }
 }
 
@@ -110,13 +125,15 @@ mod tests {
     #[test]
     fn rejects_wrong_passphrase() {
         let wrapped = MasterKey::generate().wrap("correct horse", USER);
-        assert!(wrapped.unwrap_master_key("wrong horse", USER).is_none());
+        let result = wrapped.unwrap_master_key("wrong horse", USER);
+        assert!(matches!(result, Err(KeyUnwrapError::WrongPassphrase)));
     }
 
     #[test]
     fn rejects_other_user_id() {
         let wrapped = MasterKey::generate().wrap("correct horse", USER);
-        assert!(wrapped.unwrap_master_key("correct horse", b"user-2").is_none());
+        let result = wrapped.unwrap_master_key("correct horse", b"user-2");
+        assert!(matches!(result, Err(KeyUnwrapError::WrongPassphrase)));
     }
 
     #[test]
