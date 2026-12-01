@@ -6,7 +6,6 @@ use axum::{
     routing::get,
 };
 use rust_embed::RustEmbed;
-use sqlx::SqlitePool;
 use tower_http::trace::TraceLayer;
 
 use crate::{api, state::AppState};
@@ -16,14 +15,14 @@ use crate::{api, state::AppState};
 #[allow_missing = true]
 struct Ui;
 
-pub fn app(pool: SqlitePool) -> Router {
+pub fn app(state: AppState) -> Router {
     Router::new()
         .nest("/api/v1", api::router())
         .route("/ui", get(|| async { Redirect::permanent("/ui/") }))
         .route("/ui/", get(ui))
         .route("/ui/{*path}", get(ui))
         .layer(TraceLayer::new_for_http())
-        .with_state(AppState::new(pool))
+        .with_state(state)
 }
 
 async fn ui(path: Option<Path<String>>) -> Response {
@@ -43,6 +42,7 @@ mod tests {
     use super::*;
     use axum::{body::Body, http::Request};
     use http_body_util::BodyExt;
+    use sqlx::SqlitePool;
     use tower::ServiceExt;
 
     async fn get(uri: &str) -> Response {
@@ -50,7 +50,7 @@ mod tests {
     }
 
     async fn get_with(pool: SqlitePool, uri: &str) -> Response {
-        app(pool)
+        app(AppState::new(pool, "unused.key".into()))
             .oneshot(Request::get(uri).body(Body::empty()).unwrap())
             .await
             .unwrap()

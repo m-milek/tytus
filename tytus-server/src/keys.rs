@@ -6,7 +6,7 @@ use chacha20poly1305::{
 use thiserror::Error;
 use zeroize::Zeroizing;
 
-const KEY_LEN: usize = 32;
+pub const KEY_LEN: usize = 32;
 const SALT_LEN: usize = 16;
 const NONCE_LEN: usize = 24;
 
@@ -24,6 +24,14 @@ pub struct MasterKey(Zeroizing<[u8; KEY_LEN]>);
 impl MasterKey {
     pub fn generate() -> Self {
         Self(Zeroizing::new(random()))
+    }
+
+    pub fn from_bytes(bytes: &[u8; KEY_LEN]) -> Self {
+        Self(Zeroizing::new(*bytes))
+    }
+
+    pub fn as_bytes(&self) -> &[u8; KEY_LEN] {
+        &self.0
     }
 
     pub fn wrap(&self, passphrase: &str, node_id: &[u8]) -> WrappedKey {

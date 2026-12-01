@@ -6,3 +6,6 @@ listen = "0.0.0.0:1923"
 
 # Path to the SQLite database. A relative path starts from the working directory.
 database = "tytus.db"
+
+# Path to the key file with the unwrapped master key. Only the tytus user can read it.
+key_file = "tytus.key"
