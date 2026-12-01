@@ -12,8 +12,10 @@ import { AuthApi } from '@/features/auth/auth-api'
 import { errorMessage } from '@/lib/api-client'
 import { FormActions } from '@/components/form/FormActions'
 import { FormError } from '@/components/form/FormError'
+import { RequirementList } from '@/components/form/RequirementList'
 import {
-  MIN_PASSPHRASE_LENGTH,
+  checkConfirmationRequirements,
+  checkPassphraseRequirements,
   validateNewPassphrase,
 } from '@/features/auth/schema'
 
@@ -68,11 +70,13 @@ export function ChangePassphraseForm() {
         <PasswordInput
           id="new-passphrase"
           labelText="New passphrase"
-          helperText={`At least ${MIN_PASSPHRASE_LENGTH} characters`}
           autoComplete="new-password"
           value={newPassphrase}
           onChange={(event) => setNewPassphrase(event.target.value)}
           required
+        />
+        <RequirementList
+          requirements={checkPassphraseRequirements(newPassphrase)}
         />
         <PasswordInput
           id="new-passphrase-confirmation"
@@ -83,6 +87,12 @@ export function ChangePassphraseForm() {
           invalid={isSubmitted && newPassphraseError !== undefined}
           invalidText={newPassphraseError}
           required
+        />
+        <RequirementList
+          requirements={checkConfirmationRequirements(
+            newPassphrase,
+            newPassphraseConfirmation,
+          )}
         />
         <FormError message={submitError} />
         {isChanged && (
