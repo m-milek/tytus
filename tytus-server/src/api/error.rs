@@ -15,6 +15,8 @@ pub enum ApiError {
     BadRequest(&'static str),
     #[error("the node is not set up")]
     NotSetUp,
+    #[error("not logged in")]
+    NotLoggedIn,
     #[error("another passphrase check is running")]
     Busy,
     #[error(transparent)]
@@ -36,7 +38,9 @@ impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let status = match &self {
             ApiError::BadRequest(_) => StatusCode::BAD_REQUEST,
-            ApiError::Key(KeyUnwrapError::WrongPassphrase) => StatusCode::UNAUTHORIZED,
+            ApiError::NotLoggedIn | ApiError::Key(KeyUnwrapError::WrongPassphrase) => {
+                StatusCode::UNAUTHORIZED
+            }
             ApiError::NotSetUp | ApiError::Repository(RepositoryError::AlreadyExists) => {
                 StatusCode::CONFLICT
             }

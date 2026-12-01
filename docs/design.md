@@ -59,6 +59,8 @@ Authentication:
 - The server binary contains the built UI. A release build needs `tytus-ui/dist`.
 - The UI is at `/ui/`. The node sends `/ui/` paths that are not files to `index.html`.
 - The UI uses a JSON API at `/api/v1/`.
+- Only `health`, `setup`, `login` and `logout` work without a session. Other API requests without a valid session get `401`.
+- `GET /api/v1/session` returns `204` with a valid session. The UI uses it to check the login.
 - The bucket names `ui` and `api` are reserved.
 
 ## Encryption
