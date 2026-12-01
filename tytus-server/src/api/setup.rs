@@ -23,12 +23,21 @@ pub async fn setup(
         return Err(RepositoryError::AlreadyExists.into());
     }
 
-    let SetupRequest { name, passphrase } = request;
-    let (record, master_key) =
-        tokio::task::spawn_blocking(move || NodeRecord::new(name, &passphrase)).await?;
+    let argon2_permit = state
+        .argon2_permits
+        .clone()
+        .try_acquire_owned()
+        .map_err(|_| ApiError::Busy)?;
 
-    state.nodes.insert_own(&record).await?;
-    state.unlock(record.id, master_key).await?;
+    let SetupRequest { name, passphrase } = request;
+    let (node_record, master_key) = tokio::task::spawn_blocking(move || {
+        let _argon2_permit = argon2_permit;
+        NodeRecord::new(name, &passphrase)
+    })
+    .await?;
+
+    state.nodes.insert_own(&node_record).await?;
+    state.unlock(node_record.id, master_key).await?;
     Ok(StatusCode::CREATED)
 }
 
@@ -55,17 +64,10 @@ mod tests {
         http::{Request, header},
         response::Response,
     };
-    use tempfile::TempDir;
     use tower::ServiceExt;
 
     use super::*;
-    use crate::{app::app, db, key_file};
-
-    async fn test_state() -> (AppState, TempDir) {
-        let dir = tempfile::tempdir().unwrap();
-        let state = AppState::new(db::memory().await, dir.path().join("tytus.key"));
-        (state, dir)
-    }
+    use crate::{app::app, key_file, test_support};
 
     async fn post_setup(state: &AppState, body: &'static str) -> Response {
         let request = Request::post("/api/v1/setup")
@@ -77,16 +79,16 @@ mod tests {
 
     #[tokio::test]
     async fn creates_own_record() {
-        let (state, dir) = test_state().await;
+        let (state, dir) = test_support::app_state().await;
         let body = r#"{"name": "alice", "passphrase": "correct horse battery staple"}"#;
 
         let response = post_setup(&state, body).await;
         assert_eq!(response.status(), StatusCode::CREATED);
 
-        let record = state.nodes.own().await.unwrap().unwrap();
-        assert_eq!(record.name, "alice");
+        let node_record = state.nodes.own().await.unwrap().unwrap();
+        assert_eq!(node_record.name, "alice");
         assert!(
-            record
+            node_record
                 .unwrap_master_key("correct horse battery staple")
                 .is_ok()
         );
@@ -94,12 +96,12 @@ mod tests {
         let (node_id, _) = key_file::read(&dir.path().join("tytus.key"))
             .unwrap()
             .unwrap();
-        assert_eq!(node_id, record.id);
+        assert_eq!(node_id, node_record.id);
     }
 
     #[tokio::test]
     async fn rejects_second_setup() {
-        let (state, _dir) = test_state().await;
+        let (state, _dir) = test_support::app_state().await;
         let first = r#"{"name": "alice", "passphrase": "correct horse battery staple"}"#;
         let second = r#"{"name": "bob", "passphrase": "another long passphrase"}"#;
         post_setup(&state, first).await;
@@ -110,7 +112,7 @@ mod tests {
 
     #[tokio::test]
     async fn rejects_invalid_name() {
-        let (state, _dir) = test_state().await;
+        let (state, _dir) = test_support::app_state().await;
         let body = r#"{"name": "alice smith", "passphrase": "correct horse battery staple"}"#;
 
         let response = post_setup(&state, body).await;

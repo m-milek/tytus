@@ -19,23 +19,23 @@ mod tests {
     use tower::ServiceExt;
 
     use super::*;
-    use crate::{app::app, db};
+    use crate::{app::app, config::Config, test_support};
 
     async fn get_health(pool: SqlitePool) -> Response {
         let request = Request::get("/api/v1/health").body(Body::empty()).unwrap();
-        let state = AppState::new(pool, "unused.key".into());
+        let state = AppState::new(pool, Config::default());
         app(state).oneshot(request).await.unwrap()
     }
 
     #[tokio::test]
     async fn returns_200() {
-        let response = get_health(db::memory().await).await;
+        let response = get_health(test_support::memory_pool().await).await;
         assert_eq!(response.status(), StatusCode::OK);
     }
 
     #[tokio::test]
     async fn returns_503_without_database() {
-        let pool = db::memory().await;
+        let pool = test_support::memory_pool().await;
         pool.close().await;
         let response = get_health(pool).await;
         assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);

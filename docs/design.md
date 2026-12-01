@@ -9,6 +9,8 @@
 - A node without an owner accepts one setup request. The first setup request sets the node name and the passphrase.
 - The `nodes` table holds the node records of this node and of its peers. The `node` table holds the node ID of this node.
 - Sessions are in memory. A restart of the node ends all sessions.
+- A session ends 7 days after the login. The session cookie is `HttpOnly` and `SameSite=Strict`. The `secure_cookies` setting adds `Secure`.
+- The node runs one Argon2id derivation at a time. A setup or login request during another derivation gets `429`.
 - Each node has an Ed25519 keypair, the node key ([#18](https://github.com/PUT-CS/tytus/issues/18)).
 - Nodes connect with mutual TLS. Each node uses its Ed25519 key as a self-signed certificate. A node accepts a connection only if the public key is in the member list.
 

@@ -17,24 +17,11 @@ pub async fn connect(path: &Path) -> Result<SqlitePool, String> {
     Ok(pool)
 }
 
-async fn migrate(pool: &SqlitePool) -> Result<(), String> {
+pub async fn migrate(pool: &SqlitePool) -> Result<(), String> {
     sqlx::migrate!()
         .run(pool)
         .await
         .map_err(|e| format!("cannot migrate database: {e}"))
-}
-
-#[cfg(test)]
-pub async fn memory() -> SqlitePool {
-    let pool = sqlx::sqlite::SqlitePoolOptions::new()
-        .max_connections(1)
-        .idle_timeout(None)
-        .max_lifetime(None)
-        .connect_with(SqliteConnectOptions::new().in_memory(true))
-        .await
-        .unwrap();
-    migrate(&pool).await.unwrap();
-    pool
 }
 
 #[cfg(test)]

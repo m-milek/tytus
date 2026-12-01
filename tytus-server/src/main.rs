@@ -5,7 +5,10 @@ mod db;
 mod key_file;
 mod keys;
 mod nodes;
+mod sessions;
 mod state;
+#[cfg(test)]
+mod test_support;
 
 use std::process::ExitCode;
 
@@ -45,7 +48,7 @@ async fn main() -> ExitCode {
         }
     };
 
-    let state = AppState::new(pool, config.key_file);
+    let state = AppState::new(pool, config.clone());
     if let Err(e) = state.load_key_file().await {
         tracing::error!("{e}");
         return ExitCode::FAILURE;

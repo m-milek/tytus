@@ -7,12 +7,18 @@ use serde::Serialize;
 use thiserror::Error;
 use tokio::task::JoinError;
 
-use crate::{key_file::KeyFileError, nodes::RepositoryError};
+use crate::{key_file::KeyFileError, keys::KeyUnwrapError, nodes::RepositoryError};
 
 #[derive(Debug, Error)]
 pub enum ApiError {
     #[error("{0}")]
     BadRequest(&'static str),
+    #[error("the node is not set up")]
+    NotSetUp,
+    #[error("another passphrase check is running")]
+    Busy,
+    #[error(transparent)]
+    Key(#[from] KeyUnwrapError),
     #[error(transparent)]
     Repository(#[from] RepositoryError),
     #[error(transparent)]
@@ -30,7 +36,11 @@ impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let status = match &self {
             ApiError::BadRequest(_) => StatusCode::BAD_REQUEST,
-            ApiError::Repository(RepositoryError::AlreadyExists) => StatusCode::CONFLICT,
+            ApiError::Key(KeyUnwrapError::WrongPassphrase) => StatusCode::UNAUTHORIZED,
+            ApiError::NotSetUp | ApiError::Repository(RepositoryError::AlreadyExists) => {
+                StatusCode::CONFLICT
+            }
+            ApiError::Busy => StatusCode::TOO_MANY_REQUESTS,
             _ => StatusCode::INTERNAL_SERVER_ERROR,
         };
 
