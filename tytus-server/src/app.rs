@@ -19,13 +19,13 @@ pub fn app(state: AppState) -> Router {
     Router::new()
         .nest("/api/v1", api::router(&state))
         .route("/ui", get(|| async { Redirect::permanent("/ui/") }))
-        .route("/ui/", get(ui))
-        .route("/ui/{*path}", get(ui))
+        .route("/ui/", get(serve_ui))
+        .route("/ui/{*path}", get(serve_ui))
         .layer(TraceLayer::new_for_http())
         .with_state(state)
 }
 
-async fn ui(path: Option<Path<String>>) -> Response {
+async fn serve_ui(path: Option<Path<String>>) -> Response {
     let path = path.map(|Path(path)| path).unwrap_or_default();
     match Ui::get(&path).or_else(|| Ui::get("index.html")) {
         Some(file) => (
@@ -47,11 +47,11 @@ mod tests {
     use crate::{config::Config, test_support};
     use tower::ServiceExt;
 
-    async fn get(uri: &str) -> Response {
-        get_with(test_support::memory_pool().await, uri).await
+    async fn get_ui_page(uri: &str) -> Response {
+        get_ui_page_with_pool(test_support::memory_pool().await, uri).await
     }
 
-    async fn get_with(pool: SqlitePool, uri: &str) -> Response {
+    async fn get_ui_page_with_pool(pool: SqlitePool, uri: &str) -> Response {
         app(AppState::new(pool, Config::default()))
             .oneshot(Request::get(uri).body(Body::empty()).unwrap())
             .await
@@ -60,15 +60,15 @@ mod tests {
 
     #[tokio::test]
     async fn ui_redirects_to_trailing_slash() {
-        let response = get("/ui").await;
+        let response = get_ui_page("/ui").await;
         assert_eq!(response.status(), StatusCode::PERMANENT_REDIRECT);
         assert_eq!(response.headers()[header::LOCATION], "/ui/");
     }
 
     #[tokio::test]
     async fn unknown_ui_path_serves_index() {
-        let index = get("/ui/").await;
-        let route = get("/ui/some/route").await;
+        let index = get_ui_page("/ui/").await;
+        let route = get_ui_page("/ui/some/route").await;
         assert_eq!(index.status(), route.status());
         assert_eq!(
             index.into_body().collect().await.unwrap().to_bytes(),

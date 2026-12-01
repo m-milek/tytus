@@ -5,7 +5,7 @@ use std::{
 
 use sqlx::SqlitePool;
 use thiserror::Error;
-use tokio::sync::Semaphore;
+use tokio::sync::{OwnedSemaphorePermit, Semaphore, TryAcquireError};
 use uuid::Uuid;
 
 use crate::{
@@ -50,12 +50,16 @@ impl AppState {
         }
     }
 
+    pub fn try_argon2_permit(&self) -> Result<OwnedSemaphorePermit, TryAcquireError> {
+        self.argon2_permits.clone().try_acquire_owned()
+    }
+
     pub async fn load_key_file(&self) -> Result<(), LoadKeyError> {
         let Some((node_id, master_key)) = key_file::read(&self.config.key_file)? else {
             return Ok(());
         };
 
-        match self.nodes.own().await? {
+        match self.nodes.find_own_record().await? {
             None => Err(LoadKeyError::NotSetUp(self.config.key_file.clone())),
             Some(node_record) if node_record.id != node_id => {
                 Err(LoadKeyError::OtherNode(self.config.key_file.clone()))
@@ -67,7 +71,11 @@ impl AppState {
         }
     }
 
-    pub async fn unlock(&self, node_id: Uuid, master_key: MasterKey) -> Result<(), KeyFileError> {
+    pub async fn store_master_key(
+        &self,
+        node_id: Uuid,
+        master_key: MasterKey,
+    ) -> Result<(), KeyFileError> {
         let key_file_path = self.config.key_file.clone();
         let master_key = tokio::task::spawn_blocking(move || {
             key_file::write(&key_file_path, node_id, &master_key).map(|()| master_key)
@@ -93,7 +101,7 @@ mod tests {
     async fn loads_key_file_of_own_node() {
         let (state, _dir) = test_support::app_state().await;
         let (node_record, master_key) = NodeRecord::new("alice".into(), "correct horse battery");
-        state.nodes.insert_own(&node_record).await.unwrap();
+        state.nodes.insert_own_record(&node_record).await.unwrap();
         key_file::write(&state.config.key_file, node_record.id, &master_key).unwrap();
 
         state.load_key_file().await.unwrap();
@@ -111,7 +119,7 @@ mod tests {
     async fn rejects_key_file_of_other_node() {
         let (state, _dir) = test_support::app_state().await;
         let (node_record, _) = NodeRecord::new("alice".into(), "correct horse battery");
-        state.nodes.insert_own(&node_record).await.unwrap();
+        state.nodes.insert_own_record(&node_record).await.unwrap();
         key_file::write(
             &state.config.key_file,
             Uuid::new_v4(),

@@ -5,7 +5,7 @@ use axum::{
 };
 use serde::Serialize;
 use thiserror::Error;
-use tokio::task::JoinError;
+use tokio::{sync::TryAcquireError, task::JoinError};
 
 use crate::{key_file::KeyFileError, keys::KeyUnwrapError, nodes::RepositoryError};
 
@@ -27,6 +27,12 @@ pub enum ApiError {
     KeyFile(#[from] KeyFileError),
     #[error("background task failed: {0}")]
     Task(#[from] JoinError),
+}
+
+impl From<TryAcquireError> for ApiError {
+    fn from(_: TryAcquireError) -> Self {
+        ApiError::Busy
+    }
 }
 
 #[derive(Serialize)]

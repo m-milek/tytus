@@ -62,6 +62,7 @@ or build output.
 
 - DRY, KISS
 - Do not add comments that repeat what the code says.
+- Give variables and functions names that say what they hold or do: `argon2_permit`, not `permit`; `find_own_record`, not `own`. Short names are only for closure parameters that live for one expression.
 
 ### UI
 

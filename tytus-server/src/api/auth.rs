@@ -24,12 +24,12 @@ pub async fn login(
     jar: CookieJar,
     Json(request): Json<LoginRequest>,
 ) -> Result<(CookieJar, StatusCode), ApiError> {
-    let argon2_permit = state
-        .argon2_permits
-        .clone()
-        .try_acquire_owned()
-        .map_err(|_| ApiError::Busy)?;
-    let node_record = state.nodes.own().await?.ok_or(ApiError::NotSetUp)?;
+    let argon2_permit = state.try_argon2_permit()?;
+    let node_record = state
+        .nodes
+        .find_own_record()
+        .await?
+        .ok_or(ApiError::NotSetUp)?;
     let node_id = node_record.id;
 
     let master_key = tokio::task::spawn_blocking(move || {
@@ -38,7 +38,7 @@ pub async fn login(
     })
     .await??;
 
-    state.unlock(node_id, master_key).await?;
+    state.store_master_key(node_id, master_key).await?;
     let new_session_cookie = session_cookie(state.sessions.create(), state.config.secure_cookies);
     Ok((jar.add(new_session_cookie), StatusCode::NO_CONTENT))
 }
@@ -84,29 +84,12 @@ mod tests {
         http::{Request, header},
         response::Response,
     };
-    use tempfile::TempDir;
     use tower::ServiceExt;
 
     use super::*;
-    use crate::{app::app, nodes::NodeRecord, test_support};
+    use crate::{app::app, test_support};
 
     const PASSPHRASE: &str = "correct horse battery staple";
-
-    async fn set_up_state() -> (AppState, TempDir) {
-        let (state, dir) = test_support::app_state().await;
-        let (node_record, _) = NodeRecord::new("alice".into(), PASSPHRASE);
-        state.nodes.insert_own(&node_record).await.unwrap();
-        (state, dir)
-    }
-
-    async fn post(state: &AppState, uri: &str, body: &str, cookie: Option<&str>) -> Response {
-        let mut request = Request::post(uri).header(header::CONTENT_TYPE, "application/json");
-        if let Some(cookie) = cookie {
-            request = request.header(header::COOKIE, cookie);
-        }
-        let request = request.body(Body::from(body.to_owned())).unwrap();
-        app(state.clone()).oneshot(request).await.unwrap()
-    }
 
     fn login_body(passphrase: &str) -> String {
         format!(r#"{{"passphrase": "{passphrase}"}}"#)
@@ -123,9 +106,10 @@ mod tests {
 
     #[tokio::test]
     async fn login_sets_session_cookie() {
-        let (state, dir) = set_up_state().await;
+        let (state, dir) = test_support::set_up_test_node(PASSPHRASE).await;
 
-        let response = post(&state, "/api/v1/login", &login_body(PASSPHRASE), None).await;
+        let response =
+            test_support::post_json(&state, "/api/v1/login", &login_body(PASSPHRASE), None).await;
         assert_eq!(response.status(), StatusCode::NO_CONTENT);
 
         let token = session_token(&response);
@@ -135,10 +119,10 @@ mod tests {
 
     #[tokio::test]
     async fn login_rejects_wrong_passphrase() {
-        let (state, _dir) = set_up_state().await;
+        let (state, _dir) = test_support::set_up_test_node(PASSPHRASE).await;
         let body = login_body("wrong horse battery staple");
 
-        let response = post(&state, "/api/v1/login", &body, None).await;
+        let response = test_support::post_json(&state, "/api/v1/login", &body, None).await;
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
         assert!(!response.headers().contains_key(header::SET_COOKIE));
     }
@@ -147,27 +131,30 @@ mod tests {
     async fn login_needs_setup() {
         let (state, _dir) = test_support::app_state().await;
 
-        let response = post(&state, "/api/v1/login", &login_body(PASSPHRASE), None).await;
+        let response =
+            test_support::post_json(&state, "/api/v1/login", &login_body(PASSPHRASE), None).await;
         assert_eq!(response.status(), StatusCode::CONFLICT);
     }
 
     #[tokio::test]
     async fn login_is_busy_during_other_check() {
-        let (state, _dir) = set_up_state().await;
+        let (state, _dir) = test_support::set_up_test_node(PASSPHRASE).await;
         let _argon2_permit = state.argon2_permits.clone().try_acquire_owned().unwrap();
 
-        let response = post(&state, "/api/v1/login", &login_body(PASSPHRASE), None).await;
+        let response =
+            test_support::post_json(&state, "/api/v1/login", &login_body(PASSPHRASE), None).await;
         assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
     }
 
     #[tokio::test]
     async fn logout_ends_session() {
-        let (state, _dir) = set_up_state().await;
-        let login = post(&state, "/api/v1/login", &login_body(PASSPHRASE), None).await;
+        let (state, _dir) = test_support::set_up_test_node(PASSPHRASE).await;
+        let login =
+            test_support::post_json(&state, "/api/v1/login", &login_body(PASSPHRASE), None).await;
         let token = session_token(&login);
 
         let cookie = format!("{SESSION_COOKIE}={token}");
-        let response = post(&state, "/api/v1/logout", "", Some(&cookie)).await;
+        let response = test_support::post_json(&state, "/api/v1/logout", "", Some(&cookie)).await;
         assert_eq!(response.status(), StatusCode::NO_CONTENT);
         assert!(!state.sessions.is_valid(&token));
     }
@@ -183,13 +170,13 @@ mod tests {
 
     #[tokio::test]
     async fn protected_route_needs_session() {
-        let (state, _dir) = set_up_state().await;
+        let (state, _dir) = test_support::set_up_test_node(PASSPHRASE).await;
         assert_eq!(get_session(&state, None).await, StatusCode::UNAUTHORIZED);
     }
 
     #[tokio::test]
     async fn protected_route_rejects_unknown_session() {
-        let (state, _dir) = set_up_state().await;
+        let (state, _dir) = test_support::set_up_test_node(PASSPHRASE).await;
         let cookie = format!("{SESSION_COOKIE}=not-a-session");
         let status = get_session(&state, Some(&cookie)).await;
         assert_eq!(status, StatusCode::UNAUTHORIZED);
@@ -197,8 +184,9 @@ mod tests {
 
     #[tokio::test]
     async fn protected_route_accepts_session() {
-        let (state, _dir) = set_up_state().await;
-        let login = post(&state, "/api/v1/login", &login_body(PASSPHRASE), None).await;
+        let (state, _dir) = test_support::set_up_test_node(PASSPHRASE).await;
+        let login =
+            test_support::post_json(&state, "/api/v1/login", &login_body(PASSPHRASE), None).await;
         let cookie = format!("{SESSION_COOKIE}={}", session_token(&login));
 
         let status = get_session(&state, Some(&cookie)).await;
@@ -207,10 +195,11 @@ mod tests {
 
     #[tokio::test]
     async fn logout_closes_protected_route() {
-        let (state, _dir) = set_up_state().await;
-        let login = post(&state, "/api/v1/login", &login_body(PASSPHRASE), None).await;
+        let (state, _dir) = test_support::set_up_test_node(PASSPHRASE).await;
+        let login =
+            test_support::post_json(&state, "/api/v1/login", &login_body(PASSPHRASE), None).await;
         let cookie = format!("{SESSION_COOKIE}={}", session_token(&login));
-        post(&state, "/api/v1/logout", "", Some(&cookie)).await;
+        test_support::post_json(&state, "/api/v1/logout", "", Some(&cookie)).await;
 
         let status = get_session(&state, Some(&cookie)).await;
         assert_eq!(status, StatusCode::UNAUTHORIZED);
