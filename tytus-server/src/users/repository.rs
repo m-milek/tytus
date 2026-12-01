@@ -1,4 +1,4 @@
-use sqlx::{Row, SqlitePool, sqlite::SqliteRow};
+use sqlx::{Row, SqliteExecutor, SqlitePool, sqlite::SqliteRow};
 use thiserror::Error;
 use uuid::Uuid;
 
@@ -9,6 +9,8 @@ use crate::keys::WrappedKey;
 pub enum RepositoryError {
     #[error("username {0} is taken")]
     UsernameTaken(String),
+    #[error("the node already has an owner")]
+    OwnerExists,
     #[error("user {0} does not exist")]
     NotFound(Uuid),
     #[error("user record has an invalid {0}")]
@@ -28,19 +30,35 @@ impl UserRepository {
     }
 
     pub async fn insert(&self, user: &User) -> Result<(), RepositoryError> {
-        sqlx::query(
-            "INSERT INTO users (id, username, salt, nonce, wrapped_master_key)
-             VALUES (?, ?, ?, ?, ?)",
-        )
-        .bind(user.id)
-        .bind(&user.username)
-        .bind(user.wrapped_key.salt.as_slice())
-        .bind(user.wrapped_key.nonce.as_slice())
-        .bind(&user.wrapped_key.ciphertext)
-        .execute(&self.pool)
-        .await
-        .map_err(|e| username_error(e, &user.username))?;
+        insert_user(&self.pool, user).await
+    }
+
+    pub async fn insert_owner(&self, user: &User) -> Result<(), RepositoryError> {
+        let mut transaction = self.pool.begin().await?;
+        insert_user(&mut *transaction, user).await?;
+
+        sqlx::query("INSERT INTO node (singleton, owner_id) VALUES (1, ?)")
+            .bind(user.id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(|e| unique_violation_as(e, RepositoryError::OwnerExists))?;
+
+        transaction.commit().await?;
         Ok(())
+    }
+
+    pub async fn owner(&self) -> Result<Option<User>, RepositoryError> {
+        let row = sqlx::query(
+            "SELECT users.id, username, salt, nonce, wrapped_master_key
+             FROM users JOIN node ON node.owner_id = users.id",
+        )
+        .fetch_optional(&self.pool)
+        .await?;
+
+        match row {
+            Some(row) => Ok(Some(from_row(&row)?)),
+            None => Ok(None),
+        }
     }
 
     pub async fn update(&self, user: &User) -> Result<(), RepositoryError> {
@@ -55,7 +73,9 @@ impl UserRepository {
         .bind(user.id)
         .execute(&self.pool)
         .await
-        .map_err(|e| username_error(e, &user.username))?;
+        .map_err(|e| {
+            unique_violation_as(e, RepositoryError::UsernameTaken(user.username.clone()))
+        })?;
 
         if result.rows_affected() == 0 {
             return Err(RepositoryError::NotFound(user.id));
@@ -76,6 +96,25 @@ impl UserRepository {
             None => Ok(None),
         }
     }
+}
+
+async fn insert_user<'e>(
+    executor: impl SqliteExecutor<'e>,
+    user: &User,
+) -> Result<(), RepositoryError> {
+    sqlx::query(
+        "INSERT INTO users (id, username, salt, nonce, wrapped_master_key)
+         VALUES (?, ?, ?, ?, ?)",
+    )
+    .bind(user.id)
+    .bind(&user.username)
+    .bind(user.wrapped_key.salt.as_slice())
+    .bind(user.wrapped_key.nonce.as_slice())
+    .bind(&user.wrapped_key.ciphertext)
+    .execute(executor)
+    .await
+    .map_err(|e| unique_violation_as(e, RepositoryError::UsernameTaken(user.username.clone())))?;
+    Ok(())
 }
 
 fn from_row(row: &SqliteRow) -> Result<User, RepositoryError> {
@@ -99,13 +138,13 @@ fn from_row(row: &SqliteRow) -> Result<User, RepositoryError> {
     })
 }
 
-fn username_error(error: sqlx::Error, username: &str) -> RepositoryError {
+fn unique_violation_as(error: sqlx::Error, violation: RepositoryError) -> RepositoryError {
     let is_unique_violation = error
         .as_database_error()
         .is_some_and(|e| e.is_unique_violation());
 
     if is_unique_violation {
-        RepositoryError::UsernameTaken(username.to_owned())
+        violation
     } else {
         RepositoryError::Database(error)
     }
@@ -163,5 +202,29 @@ mod tests {
 
         let result = users.update(&user).await;
         assert!(matches!(result, Err(RepositoryError::NotFound(_))));
+    }
+
+    #[tokio::test]
+    async fn finds_owner() {
+        let users = repository().await;
+        assert!(users.owner().await.unwrap().is_none());
+
+        let (owner, _) = User::new("alice".into(), "correct horse");
+        users.insert_owner(&owner).await.unwrap();
+
+        let found = users.owner().await.unwrap().unwrap();
+        assert_eq!(found.id, owner.id);
+    }
+
+    #[tokio::test]
+    async fn rejects_second_owner() {
+        let users = repository().await;
+        let (alice, _) = User::new("alice".into(), "correct horse");
+        let (bob, _) = User::new("bob".into(), "battery staple");
+        users.insert_owner(&alice).await.unwrap();
+
+        let result = users.insert_owner(&bob).await;
+        assert!(matches!(result, Err(RepositoryError::OwnerExists)));
+        assert!(users.find_by_username("bob").await.unwrap().is_none());
     }
 }

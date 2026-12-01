@@ -4,6 +4,11 @@
 
 - A node has one owner ([#5](https://github.com/PUT-CS/tytus/issues/5)).
 - The owner selects a username. The username is unique in the group.
+- A username has 1 to 64 characters: ASCII letters, digits, `-` and `_`. Usernames are case-sensitive, so `alice` and `Alice` are different users.
+- A passphrase has 15 to 1024 characters.
+- A node without an owner accepts one setup request. The first setup request sets the username and passphrase of the owner.
+- The `node` table holds the ID of the owner. The `users` table also holds the user records of peers.
+- Sessions are in memory. A restart of the node ends all sessions.
 - Each node has an Ed25519 keypair. The public key is the node ID ([#18](https://github.com/PUT-CS/tytus/issues/18)).
 - Nodes connect with mutual TLS. Each node uses its Ed25519 key as a self-signed certificate. A node accepts a connection only if the key is in the member list.
 
@@ -51,7 +56,8 @@ Authentication:
 
 - The server binary contains the built UI. A release build needs `tytus-ui/dist`.
 - The UI is at `/ui/`. The node sends `/ui/` paths that are not files to `index.html`.
-- The bucket name `ui` is reserved.
+- The UI uses a JSON API at `/api/v1/`.
+- The bucket names `ui` and `api` are reserved.
 
 ## Encryption
 

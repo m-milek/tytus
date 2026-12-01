@@ -1,6 +1,6 @@
 use axum::{
     Router,
-    extract::{Path, State},
+    extract::Path,
     http::{StatusCode, header},
     response::{IntoResponse, Redirect, Response},
     routing::get,
@@ -9,6 +9,8 @@ use rust_embed::RustEmbed;
 use sqlx::SqlitePool;
 use tower_http::trace::TraceLayer;
 
+use crate::{api, state::AppState};
+
 #[derive(RustEmbed)]
 #[folder = "../tytus-ui/dist"]
 #[allow_missing = true]
@@ -16,22 +18,12 @@ struct Ui;
 
 pub fn app(pool: SqlitePool) -> Router {
     Router::new()
-        .route("/health", get(health))
+        .nest("/api/v1", api::router())
         .route("/ui", get(|| async { Redirect::permanent("/ui/") }))
         .route("/ui/", get(ui))
         .route("/ui/{*path}", get(ui))
         .layer(TraceLayer::new_for_http())
-        .with_state(pool)
-}
-
-async fn health(State(pool): State<SqlitePool>) -> StatusCode {
-    match sqlx::query("SELECT 1").execute(&pool).await {
-        Ok(_) => StatusCode::OK,
-        Err(e) => {
-            tracing::error!("health check failed: {e}");
-            StatusCode::SERVICE_UNAVAILABLE
-        }
-    }
+        .with_state(AppState::new(pool))
 }
 
 async fn ui(path: Option<Path<String>>) -> Response {
@@ -62,21 +54,6 @@ mod tests {
             .oneshot(Request::get(uri).body(Body::empty()).unwrap())
             .await
             .unwrap()
-    }
-
-    #[tokio::test]
-    async fn health_returns_200() {
-        assert_eq!(get("/health").await.status(), StatusCode::OK);
-    }
-
-    #[tokio::test]
-    async fn health_returns_503_without_database() {
-        let pool = crate::db::memory().await;
-        pool.close().await;
-        assert_eq!(
-            get_with(pool, "/health").await.status(),
-            StatusCode::SERVICE_UNAVAILABLE
-        );
     }
 
     #[tokio::test]
