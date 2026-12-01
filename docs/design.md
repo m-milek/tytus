@@ -68,6 +68,9 @@ Authentication:
 
 - Each owner has a random master key ([#17](https://github.com/PUT-CS/tytus/issues/17)).
 - Argon2id makes a key from the passphrase and a random salt. This key wraps the master key.
+- The Argon2id parameters are 128 MiB of memory, 3 passes and 1 lane. All nodes use the same parameters. The user record does not store them.
+- XChaCha20-Poly1305 wraps the master key with a random nonce. The user ID is the associated data, so a wrapped master key does not unwrap in the record of another user.
+- Each wrap uses a new salt and a new nonce.
 - The user record contains the username, user ID, salt and wrapped master key.
 - Every member holds every user record ([#24](https://github.com/PUT-CS/tytus/issues/24)).
 - The passphrase is the login password ([#5](https://github.com/PUT-CS/tytus/issues/5)). The node does not store a password hash.

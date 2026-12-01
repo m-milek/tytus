@@ -1,6 +1,7 @@
 mod app;
 mod config;
 mod db;
+mod keys;
 
 use std::process::ExitCode;
 

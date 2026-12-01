@@ -1,6 +1,6 @@
 # Security model
 
-Peers are not trusted. The owner's node is trusted.
+Peers are honest but curious. They follow the protocol. They store data that they cannot decrypt. The owner's node is trusted.
 
 ## What peers can see
 
@@ -15,7 +15,6 @@ Peers are not trusted. The owner's node is trusted.
 
 - Read object data, bucket names, object keys or metadata
 - Change a replica without detection. Decryption fails on a changed chunk.
-- Make a false user record. This needs the passphrase.
 
 ## Threats in scope
 
@@ -29,6 +28,7 @@ Peers are not trusted. The owner's node is trusted.
 
 ## Threats out of scope
 
+- A malicious peer, for example a peer that sends false user records.
 - Theft of the owner's disk. The key file contains the master key. Use full-disk encryption.
 - An attacker with access to the running owner's node.
 - A member that admits malicious nodes with invite tokens.
