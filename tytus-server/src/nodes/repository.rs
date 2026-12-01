@@ -27,16 +27,16 @@ impl NodeRepository {
         Self { pool }
     }
 
-    pub async fn insert(&self, record: &NodeRecord) -> Result<(), RepositoryError> {
-        insert_record(&self.pool, record).await
+    pub async fn insert(&self, node_record: &NodeRecord) -> Result<(), RepositoryError> {
+        insert_node_record(&self.pool, node_record).await
     }
 
-    pub async fn insert_own(&self, record: &NodeRecord) -> Result<(), RepositoryError> {
+    pub async fn insert_own(&self, node_record: &NodeRecord) -> Result<(), RepositoryError> {
         let mut transaction = self.pool.begin().await?;
-        insert_record(&mut *transaction, record).await?;
+        insert_node_record(&mut *transaction, node_record).await?;
 
         sqlx::query("INSERT INTO node (singleton, node_id) VALUES (1, ?)")
-            .bind(record.id)
+            .bind(node_record.id)
             .execute(&mut *transaction)
             .await
             .map_err(unique_violation_as_exists)?;
@@ -59,22 +59,22 @@ impl NodeRepository {
         }
     }
 
-    pub async fn update(&self, record: &NodeRecord) -> Result<(), RepositoryError> {
-        let result = sqlx::query(
+    pub async fn update(&self, node_record: &NodeRecord) -> Result<(), RepositoryError> {
+        let update_result = sqlx::query(
             "UPDATE nodes SET name = ?, salt = ?, nonce = ?, wrapped_master_key = ?
              WHERE id = ?",
         )
-        .bind(&record.name)
-        .bind(record.wrapped_key.salt.as_slice())
-        .bind(record.wrapped_key.nonce.as_slice())
-        .bind(&record.wrapped_key.ciphertext)
-        .bind(record.id)
+        .bind(&node_record.name)
+        .bind(node_record.wrapped_key.salt.as_slice())
+        .bind(node_record.wrapped_key.nonce.as_slice())
+        .bind(&node_record.wrapped_key.ciphertext)
+        .bind(node_record.id)
         .execute(&self.pool)
         .await
         .map_err(unique_violation_as_exists)?;
 
-        if result.rows_affected() == 0 {
-            return Err(RepositoryError::NotFound(record.id));
+        if update_result.rows_affected() == 0 {
+            return Err(RepositoryError::NotFound(node_record.id));
         }
         Ok(())
     }
@@ -94,19 +94,19 @@ impl NodeRepository {
     }
 }
 
-async fn insert_record<'e>(
+async fn insert_node_record<'e>(
     executor: impl SqliteExecutor<'e>,
-    record: &NodeRecord,
+    node_record: &NodeRecord,
 ) -> Result<(), RepositoryError> {
     sqlx::query(
         "INSERT INTO nodes (id, name, salt, nonce, wrapped_master_key)
          VALUES (?, ?, ?, ?, ?)",
     )
-    .bind(record.id)
-    .bind(&record.name)
-    .bind(record.wrapped_key.salt.as_slice())
-    .bind(record.wrapped_key.nonce.as_slice())
-    .bind(&record.wrapped_key.ciphertext)
+    .bind(node_record.id)
+    .bind(&node_record.name)
+    .bind(node_record.wrapped_key.salt.as_slice())
+    .bind(node_record.wrapped_key.nonce.as_slice())
+    .bind(&node_record.wrapped_key.ciphertext)
     .execute(executor)
     .await
     .map_err(unique_violation_as_exists)?;
@@ -149,78 +149,92 @@ fn unique_violation_as_exists(error: sqlx::Error) -> RepositoryError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::db;
+    use crate::test_support;
 
     async fn repository() -> NodeRepository {
-        NodeRepository::new(db::memory().await)
+        NodeRepository::new(test_support::memory_pool().await)
     }
 
     #[tokio::test]
     async fn finds_inserted_record() {
-        let nodes = repository().await;
-        let (record, _) = NodeRecord::new("alice".into(), "correct horse");
-        nodes.insert(&record).await.unwrap();
+        let node_repository = repository().await;
+        let (node_record, _) = NodeRecord::new("alice".into(), "correct horse");
+        node_repository.insert(&node_record).await.unwrap();
 
-        let found = nodes.find_by_name("alice").await.unwrap().unwrap();
-        assert_eq!(found.id, record.id);
-        assert!(found.unwrap_master_key("correct horse").is_ok());
+        let found_node_record = node_repository
+            .find_by_name("alice")
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(found_node_record.id, node_record.id);
+        assert!(found_node_record.unwrap_master_key("correct horse").is_ok());
     }
 
     #[tokio::test]
     async fn rejects_taken_name() {
-        let nodes = repository().await;
+        let node_repository = repository().await;
         let (alice, _) = NodeRecord::new("alice".into(), "correct horse");
-        let (other, _) = NodeRecord::new("alice".into(), "battery staple");
-        nodes.insert(&alice).await.unwrap();
+        let (duplicate_node_record, _) = NodeRecord::new("alice".into(), "battery staple");
+        node_repository.insert(&alice).await.unwrap();
 
-        let result = nodes.insert(&other).await;
+        let result = node_repository.insert(&duplicate_node_record).await;
         assert!(matches!(result, Err(RepositoryError::AlreadyExists)));
     }
 
     #[tokio::test]
     async fn rename_keeps_master_key() {
-        let nodes = repository().await;
-        let (mut record, _) = NodeRecord::new("alice".into(), "correct horse");
-        nodes.insert(&record).await.unwrap();
+        let node_repository = repository().await;
+        let (mut node_record, _) = NodeRecord::new("alice".into(), "correct horse");
+        node_repository.insert(&node_record).await.unwrap();
 
-        record.name = "alicja".into();
-        nodes.update(&record).await.unwrap();
+        node_record.name = "alicja".into();
+        node_repository.update(&node_record).await.unwrap();
 
-        assert!(nodes.find_by_name("alice").await.unwrap().is_none());
-        let found = nodes.find_by_name("alicja").await.unwrap().unwrap();
-        assert!(found.unwrap_master_key("correct horse").is_ok());
+        assert!(
+            node_repository
+                .find_by_name("alice")
+                .await
+                .unwrap()
+                .is_none()
+        );
+        let found_node_record = node_repository
+            .find_by_name("alicja")
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(found_node_record.unwrap_master_key("correct horse").is_ok());
     }
 
     #[tokio::test]
     async fn update_rejects_unknown_record() {
-        let nodes = repository().await;
-        let (record, _) = NodeRecord::new("alice".into(), "correct horse");
+        let node_repository = repository().await;
+        let (node_record, _) = NodeRecord::new("alice".into(), "correct horse");
 
-        let result = nodes.update(&record).await;
+        let result = node_repository.update(&node_record).await;
         assert!(matches!(result, Err(RepositoryError::NotFound(_))));
     }
 
     #[tokio::test]
     async fn finds_own_record() {
-        let nodes = repository().await;
-        assert!(nodes.own().await.unwrap().is_none());
+        let node_repository = repository().await;
+        assert!(node_repository.own().await.unwrap().is_none());
 
-        let (record, _) = NodeRecord::new("alice".into(), "correct horse");
-        nodes.insert_own(&record).await.unwrap();
+        let (node_record, _) = NodeRecord::new("alice".into(), "correct horse");
+        node_repository.insert_own(&node_record).await.unwrap();
 
-        let found = nodes.own().await.unwrap().unwrap();
-        assert_eq!(found.id, record.id);
+        let found_node_record = node_repository.own().await.unwrap().unwrap();
+        assert_eq!(found_node_record.id, node_record.id);
     }
 
     #[tokio::test]
     async fn rejects_second_own_record() {
-        let nodes = repository().await;
+        let node_repository = repository().await;
         let (alice, _) = NodeRecord::new("alice".into(), "correct horse");
         let (bob, _) = NodeRecord::new("bob".into(), "battery staple");
-        nodes.insert_own(&alice).await.unwrap();
+        node_repository.insert_own(&alice).await.unwrap();
 
-        let result = nodes.insert_own(&bob).await;
+        let result = node_repository.insert_own(&bob).await;
         assert!(matches!(result, Err(RepositoryError::AlreadyExists)));
-        assert!(nodes.find_by_name("bob").await.unwrap().is_none());
+        assert!(node_repository.find_by_name("bob").await.unwrap().is_none());
     }
 }

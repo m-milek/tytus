@@ -121,36 +121,36 @@ fn random<const N: usize>() -> [u8; N] {
 mod tests {
     use super::*;
 
-    const NODE: &[u8] = b"node-1";
+    const NODE_ID: &[u8] = b"node-1";
 
     #[test]
     fn unwraps_with_same_passphrase() {
-        let master = MasterKey::generate();
-        let wrapped = master.wrap("correct horse", NODE);
-        let unwrapped = wrapped.unwrap_master_key("correct horse", NODE).unwrap();
-        assert_eq!(*unwrapped.0, *master.0);
+        let master_key = MasterKey::generate();
+        let wrapped = master_key.wrap("correct horse", NODE_ID);
+        let unwrapped = wrapped.unwrap_master_key("correct horse", NODE_ID).unwrap();
+        assert_eq!(*unwrapped.0, *master_key.0);
     }
 
     #[test]
     fn rejects_wrong_passphrase() {
-        let wrapped = MasterKey::generate().wrap("correct horse", NODE);
-        let result = wrapped.unwrap_master_key("wrong horse", NODE);
+        let wrapped = MasterKey::generate().wrap("correct horse", NODE_ID);
+        let result = wrapped.unwrap_master_key("wrong horse", NODE_ID);
         assert!(matches!(result, Err(KeyUnwrapError::WrongPassphrase)));
     }
 
     #[test]
     fn rejects_other_node_id() {
-        let wrapped = MasterKey::generate().wrap("correct horse", NODE);
+        let wrapped = MasterKey::generate().wrap("correct horse", NODE_ID);
         let result = wrapped.unwrap_master_key("correct horse", b"node-2");
         assert!(matches!(result, Err(KeyUnwrapError::WrongPassphrase)));
     }
 
     #[test]
     fn uses_new_salt_and_nonce_for_each_wrap() {
-        let master = MasterKey::generate();
-        let a = master.wrap("correct horse", NODE);
-        let b = master.wrap("correct horse", NODE);
-        assert_ne!(a.salt, b.salt);
-        assert_ne!(a.nonce, b.nonce);
+        let master_key = MasterKey::generate();
+        let first_wrapped_key = master_key.wrap("correct horse", NODE_ID);
+        let second_wrapped_key = master_key.wrap("correct horse", NODE_ID);
+        assert_ne!(first_wrapped_key.salt, second_wrapped_key.salt);
+        assert_ne!(first_wrapped_key.nonce, second_wrapped_key.nonce);
     }
 }

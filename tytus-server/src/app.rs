@@ -43,14 +43,16 @@ mod tests {
     use axum::{body::Body, http::Request};
     use http_body_util::BodyExt;
     use sqlx::SqlitePool;
+
+    use crate::{config::Config, test_support};
     use tower::ServiceExt;
 
     async fn get(uri: &str) -> Response {
-        get_with(crate::db::memory().await, uri).await
+        get_with(test_support::memory_pool().await, uri).await
     }
 
     async fn get_with(pool: SqlitePool, uri: &str) -> Response {
-        app(AppState::new(pool, "unused.key".into()))
+        app(AppState::new(pool, Config::default()))
             .oneshot(Request::get(uri).body(Body::empty()).unwrap())
             .await
             .unwrap()

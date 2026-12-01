@@ -9,3 +9,6 @@ database = "tytus.db"
 
 # Path to the key file with the unwrapped master key. Only the tytus user can read it.
 key_file = "tytus.key"
+
+# Send the session cookie only over HTTPS. Turn it on behind a reverse proxy with TLS.
+secure_cookies = false

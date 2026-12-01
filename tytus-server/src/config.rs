@@ -10,12 +10,13 @@ use serde::Deserialize;
 const DEFAULT_PATH: &str = "tytus.toml";
 const DEFAULT_CONFIG: &str = include_str!("../../tytus.example.toml");
 
-#[derive(Debug, PartialEq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
     pub listen: SocketAddr,
     pub database: PathBuf,
     pub key_file: PathBuf,
+    pub secure_cookies: bool,
 }
 
 impl Default for Config {
@@ -24,6 +25,7 @@ impl Default for Config {
             listen: SocketAddr::from(([0, 0, 0, 0], 1923)),
             database: PathBuf::from("tytus.db"),
             key_file: PathBuf::from("tytus.key"),
+            secure_cookies: false,
         }
     }
 }

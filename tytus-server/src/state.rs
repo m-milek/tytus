@@ -5,12 +5,15 @@ use std::{
 
 use sqlx::SqlitePool;
 use thiserror::Error;
+use tokio::sync::Semaphore;
 use uuid::Uuid;
 
 use crate::{
+    config::Config,
     key_file::{self, KeyFileError},
     keys::MasterKey,
     nodes::{NodeRepository, RepositoryError},
+    sessions::Sessions,
 };
 
 #[derive(Debug, Error)]
@@ -29,29 +32,33 @@ pub enum LoadKeyError {
 pub struct AppState {
     pub pool: SqlitePool,
     pub nodes: NodeRepository,
-    key_file: PathBuf,
+    pub sessions: Sessions,
+    pub argon2_permits: Arc<Semaphore>,
+    pub config: Arc<Config>,
     master_key: Arc<RwLock<Option<MasterKey>>>,
 }
 
 impl AppState {
-    pub fn new(pool: SqlitePool, key_file: PathBuf) -> Self {
+    pub fn new(pool: SqlitePool, config: Config) -> Self {
         Self {
             nodes: NodeRepository::new(pool.clone()),
             pool,
-            key_file,
+            sessions: Sessions::default(),
+            argon2_permits: Arc::new(Semaphore::new(1)),
+            config: Arc::new(config),
             master_key: Arc::default(),
         }
     }
 
     pub async fn load_key_file(&self) -> Result<(), LoadKeyError> {
-        let Some((node_id, master_key)) = key_file::read(&self.key_file)? else {
+        let Some((node_id, master_key)) = key_file::read(&self.config.key_file)? else {
             return Ok(());
         };
 
         match self.nodes.own().await? {
-            None => Err(LoadKeyError::NotSetUp(self.key_file.clone())),
-            Some(record) if record.id != node_id => {
-                Err(LoadKeyError::OtherNode(self.key_file.clone()))
+            None => Err(LoadKeyError::NotSetUp(self.config.key_file.clone())),
+            Some(node_record) if node_record.id != node_id => {
+                Err(LoadKeyError::OtherNode(self.config.key_file.clone()))
             }
             Some(_) => {
                 self.set_master_key(master_key);
@@ -61,9 +68,9 @@ impl AppState {
     }
 
     pub async fn unlock(&self, node_id: Uuid, master_key: MasterKey) -> Result<(), KeyFileError> {
-        let path = self.key_file.clone();
+        let key_file_path = self.config.key_file.clone();
         let master_key = tokio::task::spawn_blocking(move || {
-            key_file::write(&path, node_id, &master_key).map(|()| master_key)
+            key_file::write(&key_file_path, node_id, &master_key).map(|()| master_key)
         })
         .await
         .expect("key file task panicked")?;
@@ -79,23 +86,15 @@ impl AppState {
 
 #[cfg(test)]
 mod tests {
-    use tempfile::TempDir;
-
     use super::*;
-    use crate::{db, nodes::NodeRecord};
-
-    async fn test_state() -> (AppState, TempDir) {
-        let dir = tempfile::tempdir().unwrap();
-        let state = AppState::new(db::memory().await, dir.path().join("tytus.key"));
-        (state, dir)
-    }
+    use crate::{nodes::NodeRecord, test_support};
 
     #[tokio::test]
     async fn loads_key_file_of_own_node() {
-        let (state, _dir) = test_state().await;
-        let (record, master_key) = NodeRecord::new("alice".into(), "correct horse battery");
-        state.nodes.insert_own(&record).await.unwrap();
-        key_file::write(&state.key_file, record.id, &master_key).unwrap();
+        let (state, _dir) = test_support::app_state().await;
+        let (node_record, master_key) = NodeRecord::new("alice".into(), "correct horse battery");
+        state.nodes.insert_own(&node_record).await.unwrap();
+        key_file::write(&state.config.key_file, node_record.id, &master_key).unwrap();
 
         state.load_key_file().await.unwrap();
         assert!(state.master_key.read().unwrap().is_some());
@@ -103,17 +102,22 @@ mod tests {
 
     #[tokio::test]
     async fn starts_locked_without_key_file() {
-        let (state, _dir) = test_state().await;
+        let (state, _dir) = test_support::app_state().await;
         state.load_key_file().await.unwrap();
         assert!(state.master_key.read().unwrap().is_none());
     }
 
     #[tokio::test]
     async fn rejects_key_file_of_other_node() {
-        let (state, _dir) = test_state().await;
-        let (record, _) = NodeRecord::new("alice".into(), "correct horse battery");
-        state.nodes.insert_own(&record).await.unwrap();
-        key_file::write(&state.key_file, Uuid::new_v4(), &MasterKey::generate()).unwrap();
+        let (state, _dir) = test_support::app_state().await;
+        let (node_record, _) = NodeRecord::new("alice".into(), "correct horse battery");
+        state.nodes.insert_own(&node_record).await.unwrap();
+        key_file::write(
+            &state.config.key_file,
+            Uuid::new_v4(),
+            &MasterKey::generate(),
+        )
+        .unwrap();
 
         let result = state.load_key_file().await;
         assert!(matches!(result, Err(LoadKeyError::OtherNode(_))));
@@ -121,8 +125,13 @@ mod tests {
 
     #[tokio::test]
     async fn rejects_key_file_without_setup() {
-        let (state, _dir) = test_state().await;
-        key_file::write(&state.key_file, Uuid::new_v4(), &MasterKey::generate()).unwrap();
+        let (state, _dir) = test_support::app_state().await;
+        key_file::write(
+            &state.config.key_file,
+            Uuid::new_v4(),
+            &MasterKey::generate(),
+        )
+        .unwrap();
 
         let result = state.load_key_file().await;
         assert!(matches!(result, Err(LoadKeyError::NotSetUp(_))));

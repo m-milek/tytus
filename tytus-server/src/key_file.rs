@@ -29,10 +29,10 @@ pub fn write(path: &Path, node_id: Uuid, master_key: &MasterKey) -> Result<(), K
         source,
     };
 
-    let mut contents = Zeroizing::new([0u8; FILE_LEN]);
-    contents[0] = VERSION;
-    contents[1..1 + NODE_ID_LEN].copy_from_slice(node_id.as_bytes());
-    contents[1 + NODE_ID_LEN..].copy_from_slice(master_key.as_bytes());
+    let mut key_file_bytes = Zeroizing::new([0u8; FILE_LEN]);
+    key_file_bytes[0] = VERSION;
+    key_file_bytes[1..1 + NODE_ID_LEN].copy_from_slice(node_id.as_bytes());
+    key_file_bytes[1 + NODE_ID_LEN..].copy_from_slice(master_key.as_bytes());
 
     let dir = match path.parent() {
         Some(parent) if !parent.as_os_str().is_empty() => parent,
@@ -43,15 +43,16 @@ pub fn write(path: &Path, node_id: Uuid, master_key: &MasterKey) -> Result<(), K
         .permissions(Permissions::from_mode(0o600))
         .tempfile_in(dir)
         .map_err(io_error)?;
-    file.write_all(contents.as_slice()).map_err(io_error)?;
+    file.write_all(key_file_bytes.as_slice())
+        .map_err(io_error)?;
     file.as_file().sync_all().map_err(io_error)?;
     file.persist(path).map_err(|e| io_error(e.error))?;
     Ok(())
 }
 
 pub fn read(path: &Path) -> Result<Option<(Uuid, MasterKey)>, KeyFileError> {
-    let contents = match fs::read(path) {
-        Ok(contents) => Zeroizing::new(contents),
+    let key_file_bytes = match fs::read(path) {
+        Ok(key_file_bytes) => Zeroizing::new(key_file_bytes),
         Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
         Err(source) => {
             return Err(KeyFileError::Io {
@@ -61,16 +62,16 @@ pub fn read(path: &Path) -> Result<Option<(Uuid, MasterKey)>, KeyFileError> {
         }
     };
 
-    if contents.len() != FILE_LEN || contents[0] != VERSION {
+    if key_file_bytes.len() != FILE_LEN || key_file_bytes[0] != VERSION {
         return Err(KeyFileError::InvalidFormat(path.to_owned()));
     }
 
-    let node_id_bytes: [u8; NODE_ID_LEN] = contents[1..1 + NODE_ID_LEN]
+    let node_id_bytes: [u8; NODE_ID_LEN] = key_file_bytes[1..1 + NODE_ID_LEN]
         .try_into()
         .expect("slice has the node ID length");
 
     let mut key_bytes = Zeroizing::new([0u8; KEY_LEN]);
-    key_bytes.copy_from_slice(&contents[1 + NODE_ID_LEN..]);
+    key_bytes.copy_from_slice(&key_file_bytes[1 + NODE_ID_LEN..]);
 
     let node_id = Uuid::from_bytes(node_id_bytes);
 
