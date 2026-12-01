@@ -2,11 +2,14 @@ mod api;
 mod app;
 mod config;
 mod db;
+mod key_file;
 mod keys;
 mod nodes;
 mod state;
 
 use std::process::ExitCode;
+
+use state::AppState;
 
 use tokio::{net::TcpListener, signal};
 
@@ -42,12 +45,18 @@ async fn main() -> ExitCode {
         }
     };
 
+    let state = AppState::new(pool, config.key_file);
+    if let Err(e) = state.load_key_file().await {
+        tracing::error!("{e}");
+        return ExitCode::FAILURE;
+    }
+
     let listener = TcpListener::bind(config.listen)
         .await
         .expect("failed to bind");
     tracing::info!("listening on {}", config.listen);
 
-    axum::serve(listener, app::app(pool))
+    axum::serve(listener, app::app(state))
         .with_graceful_shutdown(shutdown_signal())
         .await
         .expect("server error");

@@ -7,7 +7,7 @@ use serde::Serialize;
 use thiserror::Error;
 use tokio::task::JoinError;
 
-use crate::nodes::RepositoryError;
+use crate::{key_file::KeyFileError, nodes::RepositoryError};
 
 #[derive(Debug, Error)]
 pub enum ApiError {
@@ -15,6 +15,8 @@ pub enum ApiError {
     BadRequest(&'static str),
     #[error(transparent)]
     Repository(#[from] RepositoryError),
+    #[error(transparent)]
+    KeyFile(#[from] KeyFileError),
     #[error("background task failed: {0}")]
     Task(#[from] JoinError),
 }

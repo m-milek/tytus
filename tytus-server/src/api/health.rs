@@ -23,7 +23,8 @@ mod tests {
 
     async fn get_health(pool: SqlitePool) -> Response {
         let request = Request::get("/api/v1/health").body(Body::empty()).unwrap();
-        app(pool).oneshot(request).await.unwrap()
+        let state = AppState::new(pool, "unused.key".into());
+        app(state).oneshot(request).await.unwrap()
     }
 
     #[tokio::test]

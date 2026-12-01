@@ -15,6 +15,7 @@ const DEFAULT_CONFIG: &str = include_str!("../../tytus.example.toml");
 pub struct Config {
     pub listen: SocketAddr,
     pub database: PathBuf,
+    pub key_file: PathBuf,
 }
 
 impl Default for Config {
@@ -22,6 +23,7 @@ impl Default for Config {
         Self {
             listen: SocketAddr::from(([0, 0, 0, 0], 1923)),
             database: PathBuf::from("tytus.db"),
+            key_file: PathBuf::from("tytus.key"),
         }
     }
 }

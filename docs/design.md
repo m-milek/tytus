@@ -81,7 +81,10 @@ Authentication:
 - Every member holds every node record ([#24](https://github.com/PUT-CS/tytus/issues/24)).
 - The passphrase is the login password ([#5](https://github.com/PUT-CS/tytus/issues/5)). The node does not store a password hash. A login needs only the passphrase.
 - A login is correct if the master key unwraps.
-- After a login, the node writes the master key to the key file. After a reboot, the node reads the master key from the key file.
+- After the setup or a login, the node writes the master key to the key file. After a reboot, the node reads the master key from the key file.
+- The key file contains a format version, the node ID and the master key. The node writes it to a temporary file with mode `0600`, then renames it.
+- At startup, the node stops if the node ID in the key file is not the node ID of this node.
+- A logout does not delete the key file.
 - A passphrase change wraps the master key again and sends the new node record to the peers.
 - A rename changes only the node record.
 

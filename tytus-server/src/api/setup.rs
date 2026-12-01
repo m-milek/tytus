@@ -28,7 +28,7 @@ pub async fn setup(
         tokio::task::spawn_blocking(move || NodeRecord::new(name, &passphrase)).await?;
 
     state.nodes.insert_own(&record).await?;
-    state.set_master_key(master_key);
+    state.unlock(record.id, master_key).await?;
     Ok(StatusCode::CREATED)
 }
 
@@ -55,56 +55,67 @@ mod tests {
         http::{Request, header},
         response::Response,
     };
-    use sqlx::SqlitePool;
+    use tempfile::TempDir;
     use tower::ServiceExt;
 
     use super::*;
-    use crate::{app::app, db, nodes::NodeRepository};
+    use crate::{app::app, db, key_file};
 
-    async fn post_setup(pool: &SqlitePool, body: &'static str) -> Response {
+    async fn test_state() -> (AppState, TempDir) {
+        let dir = tempfile::tempdir().unwrap();
+        let state = AppState::new(db::memory().await, dir.path().join("tytus.key"));
+        (state, dir)
+    }
+
+    async fn post_setup(state: &AppState, body: &'static str) -> Response {
         let request = Request::post("/api/v1/setup")
             .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from(body))
             .unwrap();
-        app(pool.clone()).oneshot(request).await.unwrap()
+        app(state.clone()).oneshot(request).await.unwrap()
     }
 
     #[tokio::test]
     async fn creates_own_record() {
-        let pool = db::memory().await;
+        let (state, dir) = test_state().await;
         let body = r#"{"name": "alice", "passphrase": "correct horse battery staple"}"#;
 
-        let response = post_setup(&pool, body).await;
+        let response = post_setup(&state, body).await;
         assert_eq!(response.status(), StatusCode::CREATED);
 
-        let record = NodeRepository::new(pool).own().await.unwrap().unwrap();
+        let record = state.nodes.own().await.unwrap().unwrap();
         assert_eq!(record.name, "alice");
         assert!(
             record
                 .unwrap_master_key("correct horse battery staple")
                 .is_ok()
         );
+
+        let (node_id, _) = key_file::read(&dir.path().join("tytus.key"))
+            .unwrap()
+            .unwrap();
+        assert_eq!(node_id, record.id);
     }
 
     #[tokio::test]
     async fn rejects_second_setup() {
-        let pool = db::memory().await;
+        let (state, _dir) = test_state().await;
         let first = r#"{"name": "alice", "passphrase": "correct horse battery staple"}"#;
         let second = r#"{"name": "bob", "passphrase": "another long passphrase"}"#;
-        post_setup(&pool, first).await;
+        post_setup(&state, first).await;
 
-        let response = post_setup(&pool, second).await;
+        let response = post_setup(&state, second).await;
         assert_eq!(response.status(), StatusCode::CONFLICT);
     }
 
     #[tokio::test]
     async fn rejects_invalid_name() {
-        let pool = db::memory().await;
+        let (state, _dir) = test_state().await;
         let body = r#"{"name": "alice smith", "passphrase": "correct horse battery staple"}"#;
 
-        let response = post_setup(&pool, body).await;
+        let response = post_setup(&state, body).await;
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-        assert!(NodeRepository::new(pool).own().await.unwrap().is_none());
+        assert!(state.nodes.own().await.unwrap().is_none());
     }
 
     #[test]

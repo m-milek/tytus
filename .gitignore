@@ -3,3 +3,4 @@
 tytus.toml
 *.db
 *.db-*
+*.key
