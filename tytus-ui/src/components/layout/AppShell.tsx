@@ -9,7 +9,7 @@ import {
   SideNavItems,
   SideNavLink,
 } from '@carbon/react'
-import { Logout } from '@carbon/icons-react'
+import { Dashboard, Logout, Settings } from '@carbon/icons-react'
 import { Link, useNavigate } from '@tanstack/react-router'
 
 import { AuthApi } from '@/features/auth/auth-api'
@@ -57,10 +57,10 @@ export function AppShell({
           isChildOfHeader={false}
         >
           <SideNavItems>
-            <SideNavLink as={Link} to="/">
+            <SideNavLink as={Link} to="/" renderIcon={Dashboard}>
               Dashboard
             </SideNavLink>
-            <SideNavLink as={Link} to="/settings">
+            <SideNavLink as={Link} to="/settings" renderIcon={Settings}>
               Settings
             </SideNavLink>
           </SideNavItems>
