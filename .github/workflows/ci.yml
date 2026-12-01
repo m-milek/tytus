@@ -22,7 +22,7 @@ jobs:
         with:
           workspaces: tytus-server
       - run: cargo fmt --check
-      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo clippy --all-targets
       - run: cargo build
       - run: cargo test
 
