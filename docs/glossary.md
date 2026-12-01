@@ -6,8 +6,9 @@
 |---|---|
 | Node | One running tytus server with its data directory. A node stores the **owner**'s **objects** and the **replicas** of its **peers**. |
 | Owner | The one user of a **node**. A **node** has exactly one owner. |
-| Username | The name that the **owner** picks for the **group**. It is unique in the **group**. The **owner** can change it. |
-| Node ID | The public key of the **node**'s Ed25519 keypair. **Peers** use it to identify and authenticate the **node**. |
+| Node name | The name that the **owner** picks for the **node**. It is unique in the **group**. The **owner** can change it. |
+| Node ID | A random UUID v4 for each **node**. It does not change after a rename or a recovery. |
+| Node key | The Ed25519 keypair of a **node**. **Peers** use the public key to authenticate the **node**. A recovery makes a new node key. |
 | Group | The **nodes** that store **replicas** for each other. New **nodes** can join at any time. |
 | Member | A **node** in the **group**. |
 | Peer | Another **member**, from the view of one **node**. |
@@ -29,8 +30,8 @@
 | Passphrase | The **owner**'s secret. It is the login password. It is also the input to Argon2id, which gives the key that wraps the **master key**. |
 | Master key | A random key for each **owner**. It wraps the **data keys**. A **passphrase** change or a rename does not change it. |
 | Data key | A random key for each **object**. It encrypts the **object** data with XChaCha20-Poly1305. The **master key** wraps it. |
-| Salt | A random value for Argon2id. It is stored in the **user record**. |
-| User record | The **username**, user ID, **salt** and wrapped **master key** of an **owner**. Every **member** holds every user record, so an **owner** can recover from any **peer**. |
+| Salt | A random value for Argon2id. It is stored in the **node record**. |
+| Node record | The **node name**, **node ID**, **salt** and wrapped **master key** of a **node**. Every **member** holds every node record, so an **owner** can recover the **node** from any **peer**. |
 | Key file | A local file with the unwrapped **master key**. Only the tytus user can read it. With it, the **node** can serve S3 after a reboot without a login. |
 
 ## Replication

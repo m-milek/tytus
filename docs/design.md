@@ -3,14 +3,14 @@
 ## Nodes and owners
 
 - A node has one owner ([#5](https://github.com/PUT-CS/tytus/issues/5)).
-- The owner selects a username. The username is unique in the group.
-- A username has 1 to 64 characters: ASCII letters, digits, `-` and `_`. Usernames are case-sensitive, so `alice` and `Alice` are different users.
+- The owner selects a node name. The node name is unique in the group.
+- A node name has 1 to 64 characters: ASCII letters, digits, `-` and `_`. Node names are case-sensitive, so `alice` and `Alice` are different nodes.
 - A passphrase has 15 to 1024 characters.
-- A node without an owner accepts one setup request. The first setup request sets the username and passphrase of the owner.
-- The `node` table holds the ID of the owner. The `users` table also holds the user records of peers.
+- A node without an owner accepts one setup request. The first setup request sets the node name and the passphrase.
+- The `nodes` table holds the node records of this node and of its peers. The `node` table holds the node ID of this node.
 - Sessions are in memory. A restart of the node ends all sessions.
-- Each node has an Ed25519 keypair. The public key is the node ID ([#18](https://github.com/PUT-CS/tytus/issues/18)).
-- Nodes connect with mutual TLS. Each node uses its Ed25519 key as a self-signed certificate. A node accepts a connection only if the key is in the member list.
+- Each node has an Ed25519 keypair, the node key ([#18](https://github.com/PUT-CS/tytus/issues/18)).
+- Nodes connect with mutual TLS. Each node uses its Ed25519 key as a self-signed certificate. A node accepts a connection only if the public key is in the member list.
 
 ## Group membership
 
@@ -20,7 +20,7 @@
 - Each node sets its address in the config file.
 - The member that accepts a new node sends the member list to all members.
 - An offline member gets the list when it connects again.
-- The member rejects a join if the username is already in the group.
+- The member rejects a join if the node name is already in the group.
 - Each node records the last time that it saw each member ([#19](https://github.com/PUT-CS/tytus/issues/19)).
 
 ## Storage
@@ -74,16 +74,16 @@ Authentication:
 
 - Each owner has a random master key ([#17](https://github.com/PUT-CS/tytus/issues/17)).
 - Argon2id makes a key from the passphrase and a random salt. This key wraps the master key.
-- The Argon2id parameters are 128 MiB of memory, 3 passes and 1 lane. All nodes use the same parameters. The user record does not store them.
-- XChaCha20-Poly1305 wraps the master key with a random nonce. The user ID is the associated data, so a wrapped master key does not unwrap in the record of another user.
+- The Argon2id parameters are 128 MiB of memory, 3 passes and 1 lane. All nodes use the same parameters. The node record does not store them.
+- XChaCha20-Poly1305 wraps the master key with a random nonce. The node ID is the associated data, so a wrapped master key does not unwrap in the record of another node.
 - Each wrap uses a new salt and a new nonce.
-- The user record contains the username, user ID, salt and wrapped master key.
-- Every member holds every user record ([#24](https://github.com/PUT-CS/tytus/issues/24)).
-- The passphrase is the login password ([#5](https://github.com/PUT-CS/tytus/issues/5)). The node does not store a password hash.
+- The node record contains the node name, node ID, salt and wrapped master key.
+- Every member holds every node record ([#24](https://github.com/PUT-CS/tytus/issues/24)).
+- The passphrase is the login password ([#5](https://github.com/PUT-CS/tytus/issues/5)). The node does not store a password hash. A login needs only the passphrase.
 - A login is correct if the master key unwraps.
 - After a login, the node writes the master key to the key file. After a reboot, the node reads the master key from the key file.
-- A passphrase change wraps the master key again and sends the new user record to the peers.
-- A rename changes only the user record.
+- A passphrase change wraps the master key again and sends the new node record to the peers.
+- A rename changes only the node record.
 
 ## Replication
 
@@ -146,7 +146,7 @@ flowchart TD
 
 [#29](https://github.com/PUT-CS/tytus/issues/29)
 
-The owner sets up a new node, joins the group with an invite token and logs in.
+The owner sets up a new node, joins the group with an invite token and logs in. The new node has a new node key. It keeps the node name and the node ID.
 
 ```mermaid
 sequenceDiagram
@@ -154,8 +154,8 @@ sequenceDiagram
     participant P as Any peer
     N->>P: Join with invite token
     P-->>N: Member list
-    N->>P: Get user record for username
-    P-->>N: User record
+    N->>P: Get node record for node name
+    P-->>N: Node record
     N->>N: Argon2id(passphrase, salt), unwrap master key
     N->>N: Write key file
     N->>P: Get index records of the owner

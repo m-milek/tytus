@@ -2,19 +2,19 @@ use std::sync::{Arc, RwLock};
 
 use sqlx::SqlitePool;
 
-use crate::{keys::MasterKey, users::UserRepository};
+use crate::{keys::MasterKey, nodes::NodeRepository};
 
 #[derive(Clone)]
 pub struct AppState {
     pub pool: SqlitePool,
-    pub users: UserRepository,
+    pub nodes: NodeRepository,
     master_key: Arc<RwLock<Option<MasterKey>>>,
 }
 
 impl AppState {
     pub fn new(pool: SqlitePool) -> Self {
         Self {
-            users: UserRepository::new(pool.clone()),
+            nodes: NodeRepository::new(pool.clone()),
             pool,
             master_key: Arc::default(),
         }

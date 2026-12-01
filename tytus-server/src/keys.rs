@@ -26,14 +26,14 @@ impl MasterKey {
         Self(Zeroizing::new(random()))
     }
 
-    pub fn wrap(&self, passphrase: &str, user_id: &[u8]) -> WrappedKey {
+    pub fn wrap(&self, passphrase: &str, node_id: &[u8]) -> WrappedKey {
         let salt = random();
         let nonce = random();
         let cipher = wrapping_cipher(passphrase, &salt);
 
         let payload = Payload {
             msg: self.0.as_slice(),
-            aad: user_id,
+            aad: node_id,
         };
         let ciphertext = cipher
             .encrypt(&XNonce::from(nonce), payload)
@@ -57,13 +57,13 @@ impl WrappedKey {
     pub fn unwrap_master_key(
         &self,
         passphrase: &str,
-        user_id: &[u8],
+        node_id: &[u8],
     ) -> Result<MasterKey, KeyUnwrapError> {
         let cipher = wrapping_cipher(passphrase, &self.salt);
 
         let payload = Payload {
             msg: &self.ciphertext,
-            aad: user_id,
+            aad: node_id,
         };
         let decrypted = cipher
             .decrypt(&XNonce::from(self.nonce), payload)
@@ -113,35 +113,35 @@ fn random<const N: usize>() -> [u8; N] {
 mod tests {
     use super::*;
 
-    const USER: &[u8] = b"user-1";
+    const NODE: &[u8] = b"node-1";
 
     #[test]
     fn unwraps_with_same_passphrase() {
         let master = MasterKey::generate();
-        let wrapped = master.wrap("correct horse", USER);
-        let unwrapped = wrapped.unwrap_master_key("correct horse", USER).unwrap();
+        let wrapped = master.wrap("correct horse", NODE);
+        let unwrapped = wrapped.unwrap_master_key("correct horse", NODE).unwrap();
         assert_eq!(*unwrapped.0, *master.0);
     }
 
     #[test]
     fn rejects_wrong_passphrase() {
-        let wrapped = MasterKey::generate().wrap("correct horse", USER);
-        let result = wrapped.unwrap_master_key("wrong horse", USER);
+        let wrapped = MasterKey::generate().wrap("correct horse", NODE);
+        let result = wrapped.unwrap_master_key("wrong horse", NODE);
         assert!(matches!(result, Err(KeyUnwrapError::WrongPassphrase)));
     }
 
     #[test]
-    fn rejects_other_user_id() {
-        let wrapped = MasterKey::generate().wrap("correct horse", USER);
-        let result = wrapped.unwrap_master_key("correct horse", b"user-2");
+    fn rejects_other_node_id() {
+        let wrapped = MasterKey::generate().wrap("correct horse", NODE);
+        let result = wrapped.unwrap_master_key("correct horse", b"node-2");
         assert!(matches!(result, Err(KeyUnwrapError::WrongPassphrase)));
     }
 
     #[test]
     fn uses_new_salt_and_nonce_for_each_wrap() {
         let master = MasterKey::generate();
-        let a = master.wrap("correct horse", USER);
-        let b = master.wrap("correct horse", USER);
+        let a = master.wrap("correct horse", NODE);
+        let b = master.wrap("correct horse", NODE);
         assert_ne!(a.salt, b.salt);
         assert_ne!(a.nonce, b.nonce);
     }

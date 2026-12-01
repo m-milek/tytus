@@ -4,13 +4,13 @@ use zeroize::Zeroizing;
 
 use super::error::ApiError;
 use crate::{
+    nodes::{NodeRecord, RepositoryError},
     state::AppState,
-    users::{RepositoryError, User},
 };
 
 #[derive(Deserialize)]
 pub struct SetupRequest {
-    username: String,
+    name: String,
     passphrase: Zeroizing<String>,
 }
 
@@ -18,32 +18,29 @@ pub async fn setup(
     State(state): State<AppState>,
     Json(request): Json<SetupRequest>,
 ) -> Result<StatusCode, ApiError> {
-    validate(&request.username, &request.passphrase)?;
-    if state.users.owner().await?.is_some() {
-        return Err(RepositoryError::OwnerExists.into());
+    validate(&request.name, &request.passphrase)?;
+    if state.nodes.own().await?.is_some() {
+        return Err(RepositoryError::AlreadyExists.into());
     }
 
-    let SetupRequest {
-        username,
-        passphrase,
-    } = request;
-    let (owner, master_key) =
-        tokio::task::spawn_blocking(move || User::new(username, &passphrase)).await?;
+    let SetupRequest { name, passphrase } = request;
+    let (record, master_key) =
+        tokio::task::spawn_blocking(move || NodeRecord::new(name, &passphrase)).await?;
 
-    state.users.insert_owner(&owner).await?;
+    state.nodes.insert_own(&record).await?;
     state.set_master_key(master_key);
     Ok(StatusCode::CREATED)
 }
 
-fn validate(username: &str, passphrase: &str) -> Result<(), ApiError> {
-    if !(1_usize..=64_usize).contains(&username.chars().count()) {
-        return Err(ApiError::BadRequest("invalid username length"));
+fn validate(name: &str, passphrase: &str) -> Result<(), ApiError> {
+    if !(1_usize..=64_usize).contains(&name.chars().count()) {
+        return Err(ApiError::BadRequest("invalid name length"));
     }
-    if !username
+    if !name
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
     {
-        return Err(ApiError::BadRequest("invalid characters in username"));
+        return Err(ApiError::BadRequest("invalid characters in name"));
     }
     if !(15_usize..=1024_usize).contains(&passphrase.chars().count()) {
         return Err(ApiError::BadRequest("invalid passphrase length"));
@@ -62,7 +59,7 @@ mod tests {
     use tower::ServiceExt;
 
     use super::*;
-    use crate::{app::app, db, users::UserRepository};
+    use crate::{app::app, db, nodes::NodeRepository};
 
     async fn post_setup(pool: &SqlitePool, body: &'static str) -> Response {
         let request = Request::post("/api/v1/setup")
@@ -73,17 +70,17 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn creates_owner() {
+    async fn creates_own_record() {
         let pool = db::memory().await;
-        let body = r#"{"username": "alice", "passphrase": "correct horse battery staple"}"#;
+        let body = r#"{"name": "alice", "passphrase": "correct horse battery staple"}"#;
 
         let response = post_setup(&pool, body).await;
         assert_eq!(response.status(), StatusCode::CREATED);
 
-        let owner = UserRepository::new(pool).owner().await.unwrap().unwrap();
-        assert_eq!(owner.username, "alice");
+        let record = NodeRepository::new(pool).own().await.unwrap().unwrap();
+        assert_eq!(record.name, "alice");
         assert!(
-            owner
+            record
                 .unwrap_master_key("correct horse battery staple")
                 .is_ok()
         );
@@ -92,8 +89,8 @@ mod tests {
     #[tokio::test]
     async fn rejects_second_setup() {
         let pool = db::memory().await;
-        let first = r#"{"username": "alice", "passphrase": "correct horse battery staple"}"#;
-        let second = r#"{"username": "bob", "passphrase": "another long passphrase"}"#;
+        let first = r#"{"name": "alice", "passphrase": "correct horse battery staple"}"#;
+        let second = r#"{"name": "bob", "passphrase": "another long passphrase"}"#;
         post_setup(&pool, first).await;
 
         let response = post_setup(&pool, second).await;
@@ -101,13 +98,13 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn rejects_invalid_username() {
+    async fn rejects_invalid_name() {
         let pool = db::memory().await;
-        let body = r#"{"username": "alice smith", "passphrase": "correct horse battery staple"}"#;
+        let body = r#"{"name": "alice smith", "passphrase": "correct horse battery staple"}"#;
 
         let response = post_setup(&pool, body).await;
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-        assert!(UserRepository::new(pool).owner().await.unwrap().is_none());
+        assert!(NodeRepository::new(pool).own().await.unwrap().is_none());
     }
 
     #[test]
