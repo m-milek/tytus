@@ -1,6 +1,6 @@
 use uuid::Uuid;
 
-use crate::keys::{KeyUnwrapError, MasterKey, WrappedKey};
+use crate::platform::crypto::{KeyUnwrapError, MasterKey, WrappedKey};
 
 pub struct NodeRecord {
     pub id: Uuid,

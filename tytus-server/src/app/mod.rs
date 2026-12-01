@@ -1,50 +1,37 @@
-use axum::{
-    Router,
-    extract::Path,
-    http::{StatusCode, header},
-    response::{IntoResponse, Redirect, Response},
-    routing::get,
-};
-use rust_embed::RustEmbed;
+pub mod state;
+mod ui;
+
+use axum::{Router, response::Redirect, routing::get};
 use tower_http::trace::TraceLayer;
 
-use crate::{api, state::AppState};
-
-#[derive(RustEmbed)]
-#[folder = "../tytus-ui/dist"]
-#[allow_missing = true]
-struct Ui;
+use crate::features::{health, node};
+use state::AppState;
 
 pub fn app(state: AppState) -> Router {
+    let api_routes = Router::new()
+        .merge(health::routes())
+        .merge(node::routes(&state));
+
     Router::new()
-        .nest("/api/v1", api::router(&state))
+        .nest("/api/v1", api_routes)
         .route("/ui", get(|| async { Redirect::permanent("/ui/") }))
-        .route("/ui/", get(serve_ui))
-        .route("/ui/{*path}", get(serve_ui))
+        .route("/ui/", get(ui::serve_ui))
+        .route("/ui/{*path}", get(ui::serve_ui))
         .layer(TraceLayer::new_for_http())
         .with_state(state)
 }
 
-async fn serve_ui(path: Option<Path<String>>) -> Response {
-    let path = path.map(|Path(path)| path).unwrap_or_default();
-    match Ui::get(&path).or_else(|| Ui::get("index.html")) {
-        Some(file) => (
-            [(header::CONTENT_TYPE, file.metadata.mimetype().to_owned())],
-            file.data,
-        )
-            .into_response(),
-        None => StatusCode::NOT_FOUND.into_response(),
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    use axum::http::{StatusCode, header};
+    use axum::response::Response;
+
     use super::*;
     use axum::{body::Body, http::Request};
     use http_body_util::BodyExt;
     use sqlx::SqlitePool;
 
-    use crate::{config::Config, test_support};
+    use crate::{platform::config::Config, test_support};
     use tower::ServiceExt;
 
     async fn get_ui_page(uri: &str) -> Response {

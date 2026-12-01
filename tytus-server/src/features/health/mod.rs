@@ -1,8 +1,12 @@
-use axum::{extract::State, http::StatusCode};
+use axum::{Router, extract::State, http::StatusCode, routing::get};
 
-use crate::state::AppState;
+use crate::app::state::AppState;
 
-pub async fn check_health(State(state): State<AppState>) -> StatusCode {
+pub fn routes() -> Router<AppState> {
+    Router::new().route("/health", get(check_health))
+}
+
+async fn check_health(State(state): State<AppState>) -> StatusCode {
     match sqlx::query("SELECT 1").execute(&state.pool).await {
         Ok(_) => StatusCode::OK,
         Err(e) => {
@@ -19,7 +23,7 @@ mod tests {
     use tower::ServiceExt;
 
     use super::*;
-    use crate::{app::app, config::Config, test_support};
+    use crate::{app::app, platform::config::Config, test_support};
 
     async fn get_health(pool: SqlitePool) -> Response {
         let request = Request::get("/api/v1/health").body(Body::empty()).unwrap();

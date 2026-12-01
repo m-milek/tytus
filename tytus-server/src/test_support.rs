@@ -10,7 +10,11 @@ use sqlx::{
 use tempfile::TempDir;
 use tower::ServiceExt;
 
-use crate::{app::app, config::Config, db, nodes::NodeRecord, state::AppState};
+use crate::{
+    app::{app, state::AppState},
+    features::node::{NodeRecord, NodeRepository, NodeService},
+    platform::{config::Config, db},
+};
 
 pub async fn memory_pool() -> SqlitePool {
     let pool = SqlitePoolOptions::new()
@@ -35,9 +39,29 @@ pub async fn app_state() -> (AppState, TempDir) {
 
 pub async fn set_up_test_node(passphrase: &str) -> (AppState, TempDir) {
     let (state, dir) = app_state().await;
-    let (node_record, _) = NodeRecord::new("alice".into(), passphrase);
-    state.nodes.insert_own_record(&node_record).await.unwrap();
+    insert_own_test_record(&NodeRepository::new(state.pool.clone()), passphrase).await;
     (state, dir)
+}
+
+pub async fn node_service() -> (NodeService, NodeRepository, TempDir) {
+    let dir = tempfile::tempdir().unwrap();
+    let node_repository = NodeRepository::new(memory_pool().await);
+    let node_service = NodeService::new(node_repository.clone(), dir.path().join("tytus.key"));
+    (node_service, node_repository, dir)
+}
+
+pub async fn set_up_node_service(passphrase: &str) -> (NodeService, NodeRepository, TempDir) {
+    let (node_service, node_repository, dir) = node_service().await;
+    insert_own_test_record(&node_repository, passphrase).await;
+    (node_service, node_repository, dir)
+}
+
+async fn insert_own_test_record(node_repository: &NodeRepository, passphrase: &str) {
+    let (node_record, _) = NodeRecord::new("alice".into(), passphrase);
+    node_repository
+        .insert_own_record(&node_record)
+        .await
+        .unwrap();
 }
 
 pub async fn send_request(

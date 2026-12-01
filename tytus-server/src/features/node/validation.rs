@@ -1,22 +1,22 @@
-use super::error::ApiError;
-use crate::keys::normalize_passphrase;
+use super::service::NodeError;
+use crate::platform::crypto::normalize_passphrase;
 
-pub fn validate_name(name: &str) -> Result<(), ApiError> {
+pub fn validate_name(name: &str) -> Result<(), NodeError> {
     if !(1_usize..=64_usize).contains(&name.chars().count()) {
-        return Err(ApiError::BadRequest("invalid name length"));
+        return Err(NodeError::Invalid("invalid name length"));
     }
     if !name
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
     {
-        return Err(ApiError::BadRequest("invalid characters in name"));
+        return Err(NodeError::Invalid("invalid characters in name"));
     }
     Ok(())
 }
 
-pub fn validate_passphrase(passphrase: &str) -> Result<(), ApiError> {
+pub fn validate_passphrase(passphrase: &str) -> Result<(), NodeError> {
     if !(15_usize..=1024_usize).contains(&normalize_passphrase(passphrase).chars().count()) {
-        return Err(ApiError::BadRequest("invalid passphrase length"));
+        return Err(NodeError::Invalid("invalid passphrase length"));
     }
     Ok(())
 }
