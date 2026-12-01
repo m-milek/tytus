@@ -1,6 +1,6 @@
 use axum::{Json, extract::State, http::StatusCode};
 use axum_extra::extract::cookie::CookieJar;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
 use crate::{
@@ -23,6 +23,18 @@ pub struct LoginRequest {
 pub struct ChangePassphraseRequest {
     old_passphrase: Zeroizing<String>,
     new_passphrase: Zeroizing<String>,
+}
+
+#[derive(Serialize)]
+pub struct SetupStatusResponse {
+    is_set_up: bool,
+}
+
+pub async fn get_setup_status(
+    State(state): State<AppState>,
+) -> Result<Json<SetupStatusResponse>, ApiError> {
+    let is_set_up = state.node_service.is_set_up().await?;
+    Ok(Json(SetupStatusResponse { is_set_up }))
 }
 
 pub async fn set_up_node(

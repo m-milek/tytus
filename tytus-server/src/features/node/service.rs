@@ -31,6 +31,10 @@ impl NodeService {
         }
     }
 
+    pub async fn is_set_up(&self) -> Result<bool, NodeError> {
+        Ok(self.node_repository.find_own_record().await?.is_some())
+    }
+
     pub async fn set_up(
         &self,
         name: String,

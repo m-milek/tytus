@@ -1,0 +1,9 @@
+@use '@carbon/react/scss/spacing';
+
+.auth-layout {
+  padding-block-start: spacing.$spacing-10;
+}
+
+.auth-layout__title {
+  margin-block-end: spacing.$spacing-07;
+}

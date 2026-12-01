@@ -67,6 +67,8 @@ or build output.
 
 ### UI
 
+- UI layout: `app/` holds the entry and the router, `components/` the shared components, `lib/` the API client, and `features/<name>/` one feature with `<name>-api.ts`, `schema.ts` (Zod), `components/`, `forms/`, `pages/` and `lib/`.
+- Put styles in a `.scss` file next to the component that uses them. `src/styles.scss` holds only global styles and the theme.
 - Route files stay thin. Never edit `src/routeTree.gen.ts`, because it is generated.
 - Use Carbon (`@carbon/react`, Sass tokens) instead of custom styling or hardcoded values. No Tailwind or
   other CSS frameworks, because they conflict with Carbon.

@@ -16,7 +16,10 @@ pub fn routes(state: &AppState) -> Router<AppState> {
         ));
 
     Router::new()
-        .route("/setup", post(controller::set_up_node))
+        .route(
+            "/setup",
+            get(controller::get_setup_status).post(controller::set_up_node),
+        )
         .route("/login", post(controller::log_in))
         .route("/logout", post(controller::log_out))
         .merge(protected_routes)

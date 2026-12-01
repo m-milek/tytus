@@ -1,4 +1,10 @@
 --restart
+--ignore
+.tmp*
+--ignore
+*.key
+--ignore
+*.db*
 --exts
 rs,toml
 --env
