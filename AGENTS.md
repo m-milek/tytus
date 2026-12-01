@@ -62,7 +62,7 @@ or build output.
 
 - DRY, KISS
 - Do not add comments that repeat what the code says.
-- Server layout: `app/` builds the router and `AppState`, `platform/` holds shared code (config, db, crypto, sessions, auth, HTTP errors), and `features/<name>/` holds one feature. A feature has `controller.rs` (HTTP only), `service.rs` (logic), `repository.rs` (SQL) and `model.rs`. A service returns its own error type. Only `platform/http_error.rs` maps errors to HTTP status codes.
+- Server layout: `app/` builds the router and `AppState`, `platform/` holds shared code (config, db, crypto, sessions, auth, HTTP errors), and `features/<name>/` holds one feature. A feature has `controller.rs` (HTTP only, with its request bodies), `service.rs` (logic), `repository.rs` (SQL), `model.rs` and `error.rs` (its error types). A service returns its own error type. Tests longer than the code go in `<module>/tests.rs`. A `mod.rs` only declares modules and re-exports. Only `platform/http_error.rs` maps errors to HTTP status codes.
 - Give variables and functions names that say what they hold or do: `argon2_permit`, not `permit`; `find_own_record`, not `own`. Short names are only for closure parameters that live for one expression.
 
 ### UI
