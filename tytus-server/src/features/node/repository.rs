@@ -3,7 +3,7 @@ use thiserror::Error;
 use uuid::Uuid;
 
 use super::NodeRecord;
-use crate::keys::WrappedKey;
+use crate::platform::crypto::WrappedKey;
 
 #[derive(Debug, Error)]
 pub enum RepositoryError {

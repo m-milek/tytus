@@ -8,7 +8,7 @@ use std::{
 use serde::Deserialize;
 
 const DEFAULT_PATH: &str = "tytus.toml";
-const DEFAULT_CONFIG: &str = include_str!("../../tytus.example.toml");
+const DEFAULT_CONFIG: &str = include_str!("../../../tytus.example.toml");
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]

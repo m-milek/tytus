@@ -9,7 +9,7 @@ use thiserror::Error;
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
-use crate::keys::{KEY_LEN, MasterKey};
+use crate::platform::crypto::{KEY_LEN, MasterKey};
 
 const VERSION: u8 = 1;
 const NODE_ID_LEN: usize = 16;

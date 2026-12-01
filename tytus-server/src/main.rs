@@ -1,20 +1,17 @@
-mod api;
 mod app;
-mod config;
-mod db;
-mod key_file;
-mod keys;
-mod nodes;
-mod sessions;
-mod state;
+mod features;
+mod platform;
 #[cfg(test)]
 mod test_support;
 
 use std::process::ExitCode;
 
-use state::AppState;
-
 use tokio::{net::TcpListener, signal};
+
+use crate::{
+    app::state::AppState,
+    platform::{config, db},
+};
 
 const BANNER: &str = include_str!("banner.txt");
 const VERSION: &str = match option_env!("VERSION") {
@@ -49,7 +46,7 @@ async fn main() -> ExitCode {
     };
 
     let state = AppState::new(pool, config.clone());
-    if let Err(e) = state.load_key_file().await {
+    if let Err(e) = state.node_service.load_key_file().await {
         tracing::error!("{e}");
         return ExitCode::FAILURE;
     }
