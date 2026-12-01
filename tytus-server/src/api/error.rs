@@ -7,7 +7,7 @@ use serde::Serialize;
 use thiserror::Error;
 use tokio::task::JoinError;
 
-use crate::users::RepositoryError;
+use crate::nodes::RepositoryError;
 
 #[derive(Debug, Error)]
 pub enum ApiError {
@@ -28,9 +28,7 @@ impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let status = match &self {
             ApiError::BadRequest(_) => StatusCode::BAD_REQUEST,
-            ApiError::Repository(
-                RepositoryError::OwnerExists | RepositoryError::UsernameTaken(_),
-            ) => StatusCode::CONFLICT,
+            ApiError::Repository(RepositoryError::AlreadyExists) => StatusCode::CONFLICT,
             _ => StatusCode::INTERNAL_SERVER_ERROR,
         };
 

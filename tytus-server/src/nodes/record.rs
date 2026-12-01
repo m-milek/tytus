@@ -2,23 +2,23 @@ use uuid::Uuid;
 
 use crate::keys::{KeyUnwrapError, MasterKey, WrappedKey};
 
-pub struct User {
+pub struct NodeRecord {
     pub id: Uuid,
-    pub username: String,
+    pub name: String,
     pub wrapped_key: WrappedKey,
 }
 
-impl User {
-    pub fn new(username: String, passphrase: &str) -> (Self, MasterKey) {
+impl NodeRecord {
+    pub fn new(name: String, passphrase: &str) -> (Self, MasterKey) {
         let id = Uuid::new_v4();
         let master = MasterKey::generate();
         let wrapped_key = master.wrap(passphrase, id.as_bytes());
-        let user = Self {
+        let record = Self {
             id,
-            username,
+            name,
             wrapped_key,
         };
-        (user, master)
+        (record, master)
     }
 
     pub fn unwrap_master_key(&self, passphrase: &str) -> Result<MasterKey, KeyUnwrapError> {
@@ -44,19 +44,20 @@ mod tests {
 
     #[test]
     fn passphrase_change_keeps_master_key() {
-        let (mut user, master) = User::new("alice".into(), "correct horse");
-        user.change_passphrase("correct horse", "battery staple")
+        let (mut record, master) = NodeRecord::new("alice".into(), "correct horse");
+        record
+            .change_passphrase("correct horse", "battery staple")
             .unwrap();
 
-        let unwrapped = user.unwrap_master_key("battery staple").unwrap();
+        let unwrapped = record.unwrap_master_key("battery staple").unwrap();
         assert!(unwrapped == master);
-        assert!(user.unwrap_master_key("correct horse").is_err());
+        assert!(record.unwrap_master_key("correct horse").is_err());
     }
 
     #[test]
     fn passphrase_change_needs_old_passphrase() {
-        let (mut user, _) = User::new("alice".into(), "correct horse");
-        let result = user.change_passphrase("wrong horse", "battery staple");
+        let (mut record, _) = NodeRecord::new("alice".into(), "correct horse");
+        let result = record.change_passphrase("wrong horse", "battery staple");
         assert!(matches!(result, Err(KeyUnwrapError::WrongPassphrase)));
     }
 }

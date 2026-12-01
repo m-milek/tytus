@@ -8,8 +8,8 @@ Peers are honest but curious. They follow the protocol. They store data that the
 - Opaque IDs
 - The owner of each replica, and the number of replicas for each owner
 - The time of each write and delete
-- User records: username, user ID, salt and wrapped master key
-- The member list: usernames, node IDs and addresses
+- Node records: node name, node ID, salt and wrapped master key
+- The member list: node names, node IDs, public node keys and addresses
 
 ## What peers cannot see or do
 
@@ -24,11 +24,11 @@ Peers are honest but curious. They follow the protocol. They store data that the
 | A peer changes a replica | XChaCha20-Poly1305 authenticates each chunk. The node reads another replica. |
 | A peer deletes or loses replicas | N replicas. Re-replication after the offline threshold. |
 | An attacker on the network between nodes | Mutual TLS with node keys. Only members can connect. |
-| A peer guesses the passphrase offline from the user record | Argon2id makes each guess slow. A strong passphrase is necessary. |
+| A peer guesses the passphrase offline from the node record | Argon2id makes each guess slow. A strong passphrase is necessary. |
 
 ## Threats out of scope
 
-- A malicious peer, for example a peer that sends false user records.
+- A malicious peer, for example a peer that sends false node records.
 - Theft of the owner's disk. The key file contains the master key. Use full-disk encryption.
 - An attacker with access to the running owner's node.
 - A member that admits malicious nodes with invite tokens.
