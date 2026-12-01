@@ -7,9 +7,13 @@ import { AuthApi } from '@/features/auth/auth-api'
 import { errorMessage } from '@/lib/api-client'
 import { FormActions } from '@/components/form/FormActions'
 import { FormError } from '@/components/form/FormError'
+import { RequirementList } from '@/components/form/RequirementList'
 import {
-  MIN_PASSPHRASE_LENGTH,
+  checkConfirmationRequirements,
+  checkNodeNameRequirements,
+  checkPassphraseRequirements,
   validateNewPassphrase,
+  validateNodeName,
 } from '@/features/auth/schema'
 
 export function SetupForm() {
@@ -21,6 +25,7 @@ export function SetupForm() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isSubmitted, setIsSubmitted] = useState(false)
 
+  const nodeNameError = validateNodeName(nodeName)
   const passphraseError = validateNewPassphrase(
     passphrase,
     passphraseConfirmation,
@@ -29,7 +34,7 @@ export function SetupForm() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setIsSubmitted(true)
-    if (passphraseError) {
+    if (nodeNameError || passphraseError) {
       return
     }
     setIsSubmitting(true)
@@ -51,19 +56,24 @@ export function SetupForm() {
           id="setup-node"
           labelText="Node name"
           autoComplete="off"
-          helperText="1 to 64 characters: letters, digits, - and _"
           value={nodeName}
           onChange={(event) => setNodeName(event.target.value)}
+          invalid={isSubmitted && nodeNameError !== undefined}
+          invalidText={nodeNameError}
           required
         />
+        <RequirementList requirements={checkNodeNameRequirements(nodeName)} />
         <PasswordInput
           id="setup-passphrase"
           labelText="Passphrase"
-          helperText={`At least ${MIN_PASSPHRASE_LENGTH} characters. Without it, you cannot read your data.`}
+          helperText="Without it, you cannot read your data."
           autoComplete="new-password"
           value={passphrase}
           onChange={(event) => setPassphrase(event.target.value)}
           required
+        />
+        <RequirementList
+          requirements={checkPassphraseRequirements(passphrase)}
         />
         <PasswordInput
           id="setup-passphrase-confirmation"
@@ -74,6 +84,12 @@ export function SetupForm() {
           invalid={isSubmitted && passphraseError !== undefined}
           invalidText={passphraseError}
           required
+        />
+        <RequirementList
+          requirements={checkConfirmationRequirements(
+            passphrase,
+            passphraseConfirmation,
+          )}
         />
         <FormError message={submitError} />
         <FormActions>
