@@ -1,21 +1,7 @@
 use sqlx::{Row, SqliteExecutor, SqlitePool, sqlite::SqliteRow};
-use thiserror::Error;
-use uuid::Uuid;
 
-use super::NodeRecord;
+use super::{NodeRecord, RepositoryError};
 use crate::platform::crypto::WrappedKey;
-
-#[derive(Debug, Error)]
-pub enum RepositoryError {
-    #[error("the node record already exists")]
-    AlreadyExists,
-    #[error("node {0} does not exist")]
-    NotFound(Uuid),
-    #[error("node record has an invalid {0}")]
-    InvalidRecord(&'static str),
-    #[error(transparent)]
-    Database(#[from] sqlx::Error),
-}
 
 #[derive(Clone)]
 pub struct NodeRepository {

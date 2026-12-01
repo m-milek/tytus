@@ -1,27 +1,19 @@
 use std::{
     fs::{self, Permissions},
-    io::{self, ErrorKind, Write},
+    io::{ErrorKind, Write},
     os::unix::fs::PermissionsExt,
-    path::{Path, PathBuf},
+    path::Path,
 };
 
-use thiserror::Error;
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
+use super::KeyFileError;
 use crate::platform::crypto::{KEY_LEN, MasterKey};
 
 const VERSION: u8 = 1;
 const NODE_ID_LEN: usize = 16;
 const FILE_LEN: usize = 1 + NODE_ID_LEN + KEY_LEN;
-
-#[derive(Debug, Error)]
-pub enum KeyFileError {
-    #[error("cannot access key file {path}: {source}")]
-    Io { path: PathBuf, source: io::Error },
-    #[error("key file {0} has an invalid format")]
-    InvalidFormat(PathBuf),
-}
 
 pub fn write(path: &Path, node_id: Uuid, master_key: &MasterKey) -> Result<(), KeyFileError> {
     let io_error = |source| KeyFileError::Io {

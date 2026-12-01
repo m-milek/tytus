@@ -1,4 +1,4 @@
-use super::service::NodeError;
+use super::NodeError;
 use crate::platform::crypto::normalize_passphrase;
 
 pub fn validate_name(name: &str) -> Result<(), NodeError> {
