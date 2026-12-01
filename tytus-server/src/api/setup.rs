@@ -2,7 +2,10 @@ use axum::{Json, extract::State, http::StatusCode};
 use serde::Deserialize;
 use zeroize::Zeroizing;
 
-use super::error::ApiError;
+use super::{
+    error::ApiError,
+    validation::{validate_name, validate_passphrase},
+};
 use crate::{
     nodes::{NodeRecord, RepositoryError},
     state::AppState,
@@ -14,20 +17,17 @@ pub struct SetupRequest {
     passphrase: Zeroizing<String>,
 }
 
-pub async fn setup(
+pub async fn set_up_node(
     State(state): State<AppState>,
     Json(request): Json<SetupRequest>,
 ) -> Result<StatusCode, ApiError> {
-    validate(&request.name, &request.passphrase)?;
-    if state.nodes.own().await?.is_some() {
+    validate_name(&request.name)?;
+    validate_passphrase(&request.passphrase)?;
+    if state.nodes.find_own_record().await?.is_some() {
         return Err(RepositoryError::AlreadyExists.into());
     }
 
-    let argon2_permit = state
-        .argon2_permits
-        .clone()
-        .try_acquire_owned()
-        .map_err(|_| ApiError::Busy)?;
+    let argon2_permit = state.try_argon2_permit()?;
 
     let SetupRequest { name, passphrase } = request;
     let (node_record, master_key) = tokio::task::spawn_blocking(move || {
@@ -36,25 +36,9 @@ pub async fn setup(
     })
     .await?;
 
-    state.nodes.insert_own(&node_record).await?;
-    state.unlock(node_record.id, master_key).await?;
+    state.nodes.insert_own_record(&node_record).await?;
+    state.store_master_key(node_record.id, master_key).await?;
     Ok(StatusCode::CREATED)
-}
-
-fn validate(name: &str, passphrase: &str) -> Result<(), ApiError> {
-    if !(1_usize..=64_usize).contains(&name.chars().count()) {
-        return Err(ApiError::BadRequest("invalid name length"));
-    }
-    if !name
-        .chars()
-        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
-    {
-        return Err(ApiError::BadRequest("invalid characters in name"));
-    }
-    if !(15_usize..=1024_usize).contains(&passphrase.chars().count()) {
-        return Err(ApiError::BadRequest("invalid passphrase length"));
-    }
-    Ok(())
 }
 
 #[cfg(test)]
@@ -85,7 +69,7 @@ mod tests {
         let response = post_setup(&state, body).await;
         assert_eq!(response.status(), StatusCode::CREATED);
 
-        let node_record = state.nodes.own().await.unwrap().unwrap();
+        let node_record = state.nodes.find_own_record().await.unwrap().unwrap();
         assert_eq!(node_record.name, "alice");
         assert!(
             node_record
@@ -117,12 +101,6 @@ mod tests {
 
         let response = post_setup(&state, body).await;
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-        assert!(state.nodes.own().await.unwrap().is_none());
-    }
-
-    #[test]
-    fn counts_passphrase_characters() {
-        assert!(validate("alice", "zażółćgęśląjaźń").is_ok());
-        assert!(validate("alice", "zażółćgęśląjaź").is_err());
+        assert!(state.nodes.find_own_record().await.unwrap().is_none());
     }
 }

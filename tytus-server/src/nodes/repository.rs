@@ -31,7 +31,7 @@ impl NodeRepository {
         insert_node_record(&self.pool, node_record).await
     }
 
-    pub async fn insert_own(&self, node_record: &NodeRecord) -> Result<(), RepositoryError> {
+    pub async fn insert_own_record(&self, node_record: &NodeRecord) -> Result<(), RepositoryError> {
         let mut transaction = self.pool.begin().await?;
         insert_node_record(&mut *transaction, node_record).await?;
 
@@ -45,7 +45,7 @@ impl NodeRepository {
         Ok(())
     }
 
-    pub async fn own(&self) -> Result<Option<NodeRecord>, RepositoryError> {
+    pub async fn find_own_record(&self) -> Result<Option<NodeRecord>, RepositoryError> {
         let row = sqlx::query(
             "SELECT nodes.id, name, salt, nonce, wrapped_master_key
              FROM nodes JOIN node ON node.node_id = nodes.id",
@@ -151,13 +151,13 @@ mod tests {
     use super::*;
     use crate::test_support;
 
-    async fn repository() -> NodeRepository {
+    async fn empty_repository() -> NodeRepository {
         NodeRepository::new(test_support::memory_pool().await)
     }
 
     #[tokio::test]
     async fn finds_inserted_record() {
-        let node_repository = repository().await;
+        let node_repository = empty_repository().await;
         let (node_record, _) = NodeRecord::new("alice".into(), "correct horse");
         node_repository.insert(&node_record).await.unwrap();
 
@@ -172,7 +172,7 @@ mod tests {
 
     #[tokio::test]
     async fn rejects_taken_name() {
-        let node_repository = repository().await;
+        let node_repository = empty_repository().await;
         let (alice, _) = NodeRecord::new("alice".into(), "correct horse");
         let (duplicate_node_record, _) = NodeRecord::new("alice".into(), "battery staple");
         node_repository.insert(&alice).await.unwrap();
@@ -183,7 +183,7 @@ mod tests {
 
     #[tokio::test]
     async fn rename_keeps_master_key() {
-        let node_repository = repository().await;
+        let node_repository = empty_repository().await;
         let (mut node_record, _) = NodeRecord::new("alice".into(), "correct horse");
         node_repository.insert(&node_record).await.unwrap();
 
@@ -207,7 +207,7 @@ mod tests {
 
     #[tokio::test]
     async fn update_rejects_unknown_record() {
-        let node_repository = repository().await;
+        let node_repository = empty_repository().await;
         let (node_record, _) = NodeRecord::new("alice".into(), "correct horse");
 
         let result = node_repository.update(&node_record).await;
@@ -216,24 +216,27 @@ mod tests {
 
     #[tokio::test]
     async fn finds_own_record() {
-        let node_repository = repository().await;
-        assert!(node_repository.own().await.unwrap().is_none());
+        let node_repository = empty_repository().await;
+        assert!(node_repository.find_own_record().await.unwrap().is_none());
 
         let (node_record, _) = NodeRecord::new("alice".into(), "correct horse");
-        node_repository.insert_own(&node_record).await.unwrap();
+        node_repository
+            .insert_own_record(&node_record)
+            .await
+            .unwrap();
 
-        let found_node_record = node_repository.own().await.unwrap().unwrap();
+        let found_node_record = node_repository.find_own_record().await.unwrap().unwrap();
         assert_eq!(found_node_record.id, node_record.id);
     }
 
     #[tokio::test]
     async fn rejects_second_own_record() {
-        let node_repository = repository().await;
+        let node_repository = empty_repository().await;
         let (alice, _) = NodeRecord::new("alice".into(), "correct horse");
         let (bob, _) = NodeRecord::new("bob".into(), "battery staple");
-        node_repository.insert_own(&alice).await.unwrap();
+        node_repository.insert_own_record(&alice).await.unwrap();
 
-        let result = node_repository.insert_own(&bob).await;
+        let result = node_repository.insert_own_record(&bob).await;
         assert!(matches!(result, Err(RepositoryError::AlreadyExists)));
         assert!(node_repository.find_by_name("bob").await.unwrap().is_none());
     }

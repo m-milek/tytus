@@ -5,7 +5,7 @@
 - A node has one owner ([#5](https://github.com/PUT-CS/tytus/issues/5)).
 - The owner selects a node name. The node name is unique in the group.
 - A node name has 1 to 64 characters: ASCII letters, digits, `-` and `_`. Node names are case-sensitive, so `alice` and `Alice` are different nodes.
-- A passphrase has 15 to 1024 characters.
+- A passphrase has 15 to 1024 characters after NFC.
 - A node without an owner accepts one setup request. The first setup request sets the node name and the passphrase.
 - The `nodes` table holds the node records of this node and of its peers. The `node` table holds the node ID of this node.
 - Sessions are in memory. A restart of the node ends all sessions.
@@ -78,6 +78,7 @@ Authentication:
 
 - Each owner has a random master key ([#17](https://github.com/PUT-CS/tytus/issues/17)).
 - Argon2id makes a key from the passphrase and a random salt. This key wraps the master key.
+- The node converts the passphrase to Unicode NFC before Argon2id, so the same passphrase typed on different systems gives the same key.
 - The Argon2id parameters are 128 MiB of memory, 3 passes and 1 lane. All nodes use the same parameters. The node record does not store them.
 - XChaCha20-Poly1305 wraps the master key with a random nonce. The node ID is the associated data, so a wrapped master key does not unwrap in the record of another node.
 - Each wrap uses a new salt and a new nonce.
@@ -90,6 +91,7 @@ Authentication:
 - At startup, the node stops if the node ID in the key file is not the node ID of this node.
 - A logout does not delete the key file.
 - A passphrase change wraps the master key again and sends the new node record to the peers.
+- `PUT /api/v1/passphrase` needs a session and the old passphrase. The master key does not change, so the key file does not change.
 - A rename changes only the node record.
 
 ## Replication
