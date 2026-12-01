@@ -1,4 +1,10 @@
-use axum::{Json, extract::State, http::StatusCode};
+use axum::{
+    Json,
+    extract::{Request, State},
+    http::StatusCode,
+    middleware::Next,
+    response::Response,
+};
 use axum_extra::extract::cookie::{Cookie, CookieJar, SameSite};
 use serde::Deserialize;
 use zeroize::Zeroizing;
@@ -43,6 +49,21 @@ pub async fn logout(State(state): State<AppState>, jar: CookieJar) -> (CookieJar
     }
     let removal_cookie = Cookie::build(SESSION_COOKIE).path("/");
     (jar.remove(removal_cookie), StatusCode::NO_CONTENT)
+}
+
+pub async fn require_session(
+    State(state): State<AppState>,
+    jar: CookieJar,
+    request: Request,
+    next: Next,
+) -> Result<Response, ApiError> {
+    let has_session = jar
+        .get(SESSION_COOKIE)
+        .is_some_and(|session_cookie| state.sessions.is_valid(session_cookie.value()));
+    if !has_session {
+        return Err(ApiError::NotLoggedIn);
+    }
+    Ok(next.run(request).await)
 }
 
 fn session_cookie(token: String, secure: bool) -> Cookie<'static> {
@@ -149,5 +170,49 @@ mod tests {
         let response = post(&state, "/api/v1/logout", "", Some(&cookie)).await;
         assert_eq!(response.status(), StatusCode::NO_CONTENT);
         assert!(!state.sessions.is_valid(&token));
+    }
+
+    async fn get_session(state: &AppState, cookie: Option<&str>) -> StatusCode {
+        let mut request = Request::get("/api/v1/session");
+        if let Some(cookie) = cookie {
+            request = request.header(header::COOKIE, cookie);
+        }
+        let request = request.body(Body::empty()).unwrap();
+        app(state.clone()).oneshot(request).await.unwrap().status()
+    }
+
+    #[tokio::test]
+    async fn protected_route_needs_session() {
+        let (state, _dir) = set_up_state().await;
+        assert_eq!(get_session(&state, None).await, StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
+    async fn protected_route_rejects_unknown_session() {
+        let (state, _dir) = set_up_state().await;
+        let cookie = format!("{SESSION_COOKIE}=not-a-session");
+        let status = get_session(&state, Some(&cookie)).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
+    async fn protected_route_accepts_session() {
+        let (state, _dir) = set_up_state().await;
+        let login = post(&state, "/api/v1/login", &login_body(PASSPHRASE), None).await;
+        let cookie = format!("{SESSION_COOKIE}={}", session_token(&login));
+
+        let status = get_session(&state, Some(&cookie)).await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+    }
+
+    #[tokio::test]
+    async fn logout_closes_protected_route() {
+        let (state, _dir) = set_up_state().await;
+        let login = post(&state, "/api/v1/login", &login_body(PASSPHRASE), None).await;
+        let cookie = format!("{SESSION_COOKIE}={}", session_token(&login));
+        post(&state, "/api/v1/logout", "", Some(&cookie)).await;
+
+        let status = get_session(&state, Some(&cookie)).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
     }
 }

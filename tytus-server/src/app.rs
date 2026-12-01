@@ -17,7 +17,7 @@ struct Ui;
 
 pub fn app(state: AppState) -> Router {
     Router::new()
-        .nest("/api/v1", api::router())
+        .nest("/api/v1", api::router(&state))
         .route("/ui", get(|| async { Redirect::permanent("/ui/") }))
         .route("/ui/", get(ui))
         .route("/ui/{*path}", get(ui))
