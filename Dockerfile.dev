@@ -1,0 +1,17 @@
+# syntax=docker/dockerfile:1
+
+# Development images for docker-compose.yml. The source comes from bind mounts.
+
+# Keep in sync with tytus-ui/.nvmrc. CI checks this.
+ARG NODE_VERSION=26.13.1
+
+FROM rust:slim-trixie AS server
+WORKDIR /src/tytus-server
+COPY tytus-server/rust-toolchain.toml ./
+RUN rustup toolchain install \
+    && cargo install --locked watchexec-cli
+
+FROM node:${NODE_VERSION}-trixie-slim AS ui
+WORKDIR /src/tytus-ui
+COPY tytus-ui/package.json ./
+RUN npm install -g "$(node -p "require('./package.json').packageManager")"

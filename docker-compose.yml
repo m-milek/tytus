@@ -1,0 +1,88 @@
+# Development stack with live reload: one node and the UI dev server.
+# `docker compose --profile multi up` also starts node2 and node3.
+
+x-node: &node
+  build:
+    context: .
+    dockerfile: Dockerfile.dev
+    target: server
+  image: tytus-server:dev
+  working_dir: /src/tytus-server
+  command:
+    - watchexec
+    - --restart
+    - --exts=rs,toml
+    - --ignore=.tmp*
+    - --ignore=*.key
+    - --ignore=*.db*
+    - --
+    - cargo
+    - run
+  environment:
+    TYTUS_CONFIG: tytus.docker.toml
+    CARGO_TARGET_DIR: /cargo-target
+
+services:
+  node1:
+    <<: *node
+    ports:
+      - "1923:1923"
+    volumes:
+      - ./tytus-server:/src/tytus-server
+      - ./tytus.example.toml:/src/tytus.example.toml:ro
+      - cargo-registry:/usr/local/cargo/registry
+      - cargo-target:/cargo-target
+      - node1-data:/data
+
+  node2:
+    <<: *node
+    profiles: [multi]
+    ports:
+      - "1924:1923"
+    volumes:
+      - ./tytus-server:/src/tytus-server
+      - ./tytus.example.toml:/src/tytus.example.toml:ro
+      - cargo-registry:/usr/local/cargo/registry
+      - cargo-target:/cargo-target
+      - node2-data:/data
+
+  node3:
+    <<: *node
+    profiles: [multi]
+    ports:
+      - "1925:1923"
+    volumes:
+      - ./tytus-server:/src/tytus-server
+      - ./tytus.example.toml:/src/tytus.example.toml:ro
+      - cargo-registry:/usr/local/cargo/registry
+      - cargo-target:/cargo-target
+      - node3-data:/data
+
+  ui:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+      target: ui
+    image: tytus-ui:dev
+    working_dir: /src/tytus-ui
+    command: sh -c "pnpm install --frozen-lockfile && pnpm dev --host 0.0.0.0"
+    environment:
+      TYTUS_API_URL: http://node1:1923
+      npm_config_store_dir: /pnpm-store
+    ports:
+      - "4000:4000"
+    volumes:
+      - ./tytus-ui:/src/tytus-ui
+      - ui-node-modules:/src/tytus-ui/node_modules
+      - pnpm-store:/pnpm-store
+    depends_on:
+      - node1
+
+volumes:
+  cargo-registry:
+  cargo-target:
+  node1-data:
+  node2-data:
+  node3-data:
+  ui-node-modules:
+  pnpm-store:
