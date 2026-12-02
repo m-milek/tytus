@@ -50,5 +50,3 @@ This starts one node on port 1923 and the UI on http://localhost:4000/ui/. Both 
 ```bash
 docker compose --profile multi up
 ```
-
-The first start builds the dev images and the server, so it takes a few minutes. Named volumes keep the build caches and the data of each node.
