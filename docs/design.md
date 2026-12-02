@@ -31,8 +31,7 @@
 - The node writes to a temporary file, then renames it.
 - The checksum of the write is the etag.
 - The index is in SQLite ([#4](https://github.com/PUT-CS/tytus/issues/4)). It maps bucket and key to opaque ID, and holds size, content type, etag and user metadata.
-- Names and metadata in the index are encrypted ([#16](https://github.com/PUT-CS/tytus/issues/16)).
-- Each replica has an encrypted index record with its bucket, key and metadata. A new node uses these records to make the index again.
+- Each replica has an encrypted index record ([#16](https://github.com/PUT-CS/tytus/issues/16)) with its bucket, key and metadata. A new node uses these records to make the index again.
 
 ## S3 API
 
@@ -48,7 +47,7 @@ Supported operations:
 Authentication:
 
 - SigV4 with the `Authorization` header and a signed payload hash ([#13](https://github.com/PUT-CS/tytus/issues/13)). The README lists the SigV4 modes that the node does not support.
-- The owner can have more than one access key ([#14](https://github.com/PUT-CS/tytus/issues/14)).
+- The owner has one access key ([#14](https://github.com/PUT-CS/tytus/issues/14)).
 - The node shows the secret one time, when it makes the key.
 - The master key encrypts the stored secrets.
 
@@ -99,17 +98,16 @@ Authentication:
 
 [#21](https://github.com/PUT-CS/tytus/issues/21)
 
+- Every member holds a replica of every object.
 - A PUT returns after the local write.
 - The replication queue is in SQLite.
-- The node sends each object to the first N members in its rendezvous ranking. N is the replication factor.
-- The node skips members that have no free quota.
-- Each owner sets the quota for peer data on their node.
+- The node sends each object to all members.
 
 ```mermaid
 sequenceDiagram
     participant C as S3 client
     participant O as Owner's node
-    participant P as Peers (first N in ranking)
+    participant P as All peers
     C->>O: PUT /bucket/key
     O->>O: Encrypt with new data key
     O->>O: Write file, update index, add to queue
@@ -124,33 +122,22 @@ sequenceDiagram
 
 - S3 clients connect only to the owner's node.
 - If the local file is not available, the node gets the replica from a peer and decrypts it locally.
-- To find a replica, the node asks members in ranking order until a member has it.
+- To find a replica, the node asks online members until a member has it.
 
-### Re-replication
+### Catch-up
 
 [#22](https://github.com/PUT-CS/tytus/issues/22)
 
-- If a peer is offline for longer than the threshold, its replicas go to the next members in the ranking.
-- The default threshold is 24 hours.
-- Any node that holds a replica can copy it.
-- When the peer comes back, the nodes delete the replicas above N.
-- When a node joins, the nodes move replicas to match the new ranking.
-
-```mermaid
-flowchart TD
-    A[Peer offline] --> B{Offline longer than threshold?}
-    B -- No --> A
-    B -- Yes --> C[Replica holders copy replicas to next members in ranking]
-    C --> D[Peer comes back]
-    D --> E[Delete replicas above N]
-```
+- A node that joins gets the replicas of all existing objects.
+- A node that comes back online gets the replicas that it missed.
+- Any node that holds a replica can send it.
 
 ### Deletes
 
 [#23](https://github.com/PUT-CS/tytus/issues/23)
 
 - Peers reconcile periodically. A peer compares its replicas with the owner's index and deletes the replicas of deleted objects.
-- Re-replication can copy a deleted object before the next reconcile. The next reconcile deletes it.
+- Catch-up can send a deleted object before the next reconcile. The next reconcile deletes it.
 
 ## Recovery
 

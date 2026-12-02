@@ -20,7 +20,7 @@
 |---|---|
 | Object | An S3 object: its data, bucket, key and metadata. |
 | Opaque ID | A random ID for an **object**. The **object**'s file has this name on disk and on **peers**, so the file name does not show the bucket or key. |
-| Index | The SQLite table that maps bucket and key to **opaque ID** and holds **object** metadata. The names in it are encrypted. |
+| Index | The SQLite table that maps bucket and key to **opaque ID** and holds **object** metadata. |
 | Index record | The encrypted bucket, key and metadata of one **object**. Each **replica** has one. A new **node** uses them to make the **index** again. |
 
 ## Keys and encryption
@@ -39,7 +39,5 @@
 | Term | Meaning |
 |---|---|
 | Replica | An encrypted copy of an **object** on a **peer**. **Peers** cannot read it. |
-| Replication factor | The number of **peers** that hold a **replica** of each **object**. Each **node** sets it in its config file. |
-| Rendezvous ranking | The order of **members** for one **object**. Each **node** computes it from a hash of the **opaque ID** and each **node ID**, so all **nodes** get the same order without a shared placement table. **Replicas** go to the first **members** in the order. |
-| Re-replication | Copying **replicas** to the next **members** in the **rendezvous ranking** when a **peer** is offline for longer than a threshold. Any **node** that holds a **replica** can do the copy. |
+| Catch-up | Sending the missing **replicas** to a **member** that joins or comes back online. Any **node** that holds a **replica** can send it. |
 | Reconcile | A periodic check where a **peer** compares its **replicas** with the **owner**'s **index** and deletes the **replicas** of deleted **objects**. |
