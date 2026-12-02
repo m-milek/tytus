@@ -22,7 +22,7 @@ Peers are honest but curious. They follow the protocol. They store data that the
 |---|---|
 | A peer reads replicas | Data, names and metadata are encrypted with keys that peers do not have. |
 | A peer changes a replica | XChaCha20-Poly1305 authenticates each chunk. The node reads another replica. |
-| A peer deletes or loses replicas | N replicas. Re-replication after the offline threshold. |
+| A peer deletes or loses replicas | Every member holds a replica. Catch-up sends missing replicas to a node that joins or comes back online. |
 | An attacker on the network between nodes | Mutual TLS with node keys. Only members can connect. |
 | A peer guesses the passphrase offline from the node record | Argon2id makes each guess slow. A strong passphrase is necessary. |
 
