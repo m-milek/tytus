@@ -42,12 +42,13 @@ docker pull ghcr.io/put-cs/tytus:latest
 ## Development
 
 ```bash
-cd tytus-server && watchexec @.watchexec
-cd tytus-ui && pnpm install && pnpm dev
+docker compose up
 ```
 
-To run three nodes from the local source on ports 1923, 1924 and 1925:
+This starts one node on port 1923 and the UI on http://localhost:4000/ui/. Both reload when their source changes. To also start nodes on ports 1924 and 1925:
 
 ```bash
-docker compose -f docker-compose.dev.yml up --build
+docker compose --profile multi up
 ```
+
+The first start builds the dev images and the server, so it takes a few minutes. Named volumes keep the build caches and the data of each node.
